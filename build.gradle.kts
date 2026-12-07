@@ -27,6 +27,7 @@ repositories {
 val springdocVersion = "3.2.1"
 val archunitVersion = "1.5.1"
 val mongockVersion = "5.5.1"
+val restAssuredVersion = "7.0.0"
 
 dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
@@ -45,6 +46,8 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-mongodb")
     testImplementation("com.tngtech.archunit:archunit-junit5:$archunitVersion")
+    testImplementation("io.rest-assured:rest-assured:$restAssuredVersion")
+    testImplementation("io.rest-assured:json-path-gpath:$restAssuredVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
