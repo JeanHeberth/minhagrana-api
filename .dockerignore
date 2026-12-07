@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+build
+docs
+.env
+.env.*
+.claude
+.codex
+.agents
+evidencias
