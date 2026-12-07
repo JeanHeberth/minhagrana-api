@@ -1,0 +1,94 @@
+package com.br.minhagranaapi.shared.erro;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/**
+ * Converte toda exceção em Problem Details (RFC 9457) com os tipos do contrato.
+ * Erros de validação trazem a lista {@code erros[campo, mensagem]}.
+ */
+@RestControllerAdvice
+public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(ManipuladorGlobalDeErros.class);
+
+    record CampoErro(String campo, String mensagem) {
+    }
+
+    @ExceptionHandler(MinhaGranaException.class)
+    ProblemDetail tratarErroDeNegocio(MinhaGranaException ex, HttpServletRequest request) {
+        return comInstancia(problema(ex.tipo(), ex.getMessage()), request.getRequestURI());
+    }
+
+    @ExceptionHandler(Exception.class)
+    ProblemDetail tratarErroInesperado(Exception ex, HttpServletRequest request) {
+        log.error("Erro inesperado", ex);
+        var problema = problema(TipoDeErro.ERRO_INTERNO, "Ocorreu um erro inesperado. Tente novamente mais tarde.");
+        return comInstancia(problema, request.getRequestURI());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var problema = problema(TipoDeErro.DADOS_INVALIDOS, "Um ou mais campos estão inválidos.");
+        List<CampoErro> erros = ex.getBindingResult().getFieldErrors().stream()
+                .map(erro -> new CampoErro(erro.getField(), erro.getDefaultMessage()))
+                .toList();
+        problema.setProperty("erros", erros);
+        return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var problema = problema(TipoDeErro.DADOS_INVALIDOS, "O corpo da requisição não é um JSON válido.");
+        return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        var problema = problema(TipoDeErro.NAO_ENCONTRADO, "Recurso não encontrado.");
+        return handleExceptionInternal(ex, problema, headers, status, request);
+    }
+
+    /** Preenche {@code instance} com o caminho da requisição em todo erro tratado pelo Spring MVC. */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, @Nullable Object body,
+            HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        if (body instanceof ProblemDetail problema && request instanceof ServletWebRequest servlet) {
+            comInstancia(problema, servlet.getRequest().getRequestURI());
+        }
+        return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    private static ProblemDetail comInstancia(ProblemDetail problema, String caminho) {
+        if (problema.getInstance() == null) {
+            problema.setInstance(URI.create(caminho));
+        }
+        return problema;
+    }
+
+    private static ProblemDetail problema(TipoDeErro tipo, String detalhe) {
+        var problema = ProblemDetail.forStatusAndDetail(tipo.status(), detalhe);
+        problema.setType(tipo.tipo());
+        problema.setTitle(tipo.titulo());
+        return problema;
+    }
+}
