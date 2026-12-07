@@ -35,3 +35,35 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Sistema operacional ###
+.DS_Store
+Thumbs.db
+
+### Logs e dumps da JVM ###
+*.log
+/logs/
+*.hprof
+
+### Configurações locais do Spring (podem conter credenciais) ###
+application-local.yaml
+application-local.yml
+application-local.properties
+
+# >>> kit AgentesParaDesenvolvimento (gerado por instalar.sh; edite fora deste bloco)
+# Agentes e skills vêm do kit: instale ou atualize com instalar.sh --atualizar
+/.claude/agents/
+/.claude/skills/
+/.codex/agents/
+/.agents/skills/
+# Preferências locais do Claude Code
+.claude/settings.local.json
+# Credenciais locais (os modelos sem segredos continuam versionados)
+.env
+.env.*
+!.env-exemplo
+!.env.example
+!.env.sample
+# Prints e relatórios de evidências de teste
+/evidencias/
+# <<< kit AgentesParaDesenvolvimento
