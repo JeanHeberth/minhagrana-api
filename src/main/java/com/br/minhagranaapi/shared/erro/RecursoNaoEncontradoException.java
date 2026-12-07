@@ -1,8 +1,9 @@
 package com.br.minhagranaapi.shared.erro;
 
-public class RecursoNaoEncontradoException extends RuntimeException {
+/** Recurso inexistente ou de outro usuário (RN05). Responde 404. */
+public class RecursoNaoEncontradoException extends MinhaGranaException {
 
     public RecursoNaoEncontradoException(String mensagem) {
-        super(mensagem);
+        super(TipoDeErro.NAO_ENCONTRADO, mensagem);
     }
 }

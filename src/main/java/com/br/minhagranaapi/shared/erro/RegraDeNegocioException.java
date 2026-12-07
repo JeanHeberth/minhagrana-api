@@ -1,8 +1,9 @@
 package com.br.minhagranaapi.shared.erro;
 
-public class RegraDeNegocioException extends RuntimeException {
+/** Regra de negócio violada. Responde 422. */
+public class RegraDeNegocioException extends MinhaGranaException {
 
     public RegraDeNegocioException(String mensagem) {
-        super(mensagem);
+        super(TipoDeErro.REGRA_DE_NEGOCIO, mensagem);
     }
 }

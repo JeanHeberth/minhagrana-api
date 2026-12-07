@@ -1,5 +1,56 @@
+server:
+  port: ${SERVER_PORT:8089}
+  shutdown: graceful
+
 spring:
   application:
     name: minhagrana-api
+  threads:
+    virtual:
+      enabled: true
   mongodb:
+    # Replica set é obrigatório: transações multi-documento (seção 5.2 do documento).
     uri: ${MONGODB_URI:mongodb://localhost:27017/minhagrana?replicaSet=rs0}
+  data:
+    mongodb:
+      auto-index-creation: false
+  jackson:
+    time-zone: UTC
+  mvc:
+    problemdetails:
+      enabled: true
+
+mongock:
+  migration-scan-package: com.br.minhagranaapi.shared.migracao
+  transaction-enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    version: openapi_3_1
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, prometheus
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    nome: MinhaGrana API
+    versao: '@project.version@'
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    org.springframework.web: INFO

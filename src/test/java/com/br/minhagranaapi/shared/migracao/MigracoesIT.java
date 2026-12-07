@@ -69,8 +69,9 @@ class MigracoesIT {
     void tokensTemHashUnicoETtlNaExpiracao() {
         for (var colecao : List.of("refresh_tokens", "tokens_recuperacao")) {
             assertThat(indice(colecao, new Document("tokenHash", 1)).getBoolean("unique")).isTrue();
-            assertThat(indice(colecao, new Document("expiraEm", 1)).get("expireAfterSeconds"))
-                    .isEqualTo(0L);
+            var ttl = (Number) indice(colecao, new Document("expiraEm", 1)).get("expireAfterSeconds");
+            assertThat(ttl).isNotNull();
+            assertThat(ttl.longValue()).isZero();
         }
     }
 

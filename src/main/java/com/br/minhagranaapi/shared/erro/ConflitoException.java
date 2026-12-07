@@ -1,8 +1,9 @@
 package com.br.minhagranaapi.shared.erro;
 
-public class ConflitoException extends RuntimeException {
+/** Conflito com o estado atual, como duplicidade ou vínculos. Responde 409. */
+public class ConflitoException extends MinhaGranaException {
 
     public ConflitoException(String mensagem) {
-        super(mensagem);
+        super(TipoDeErro.CONFLITO, mensagem);
     }
 }
