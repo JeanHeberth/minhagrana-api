@@ -9,8 +9,9 @@ spring:
     virtual:
       enabled: true
   mongodb:
-    # Replica set é obrigatório: transações multi-documento (seção 5.2 do documento).
-    uri: ${MONGODB_URI:mongodb://localhost:27017/minhagrana?replicaSet=rs0}
+    # Replica set rs0 é obrigatório (transações multi-documento, seção 5.2). Fora do docker compose,
+    # directConnection evita que o driver procure o host interno "mongo" anunciado pelo replica set.
+    uri: ${MONGODB_URI:mongodb://localhost:27017/minhagrana?directConnection=true}
   data:
     mongodb:
       auto-index-creation: false
@@ -22,7 +23,7 @@ spring:
 
 mongock:
   migration-scan-package: com.br.minhagranaapi.shared.migracao
-  transaction-enabled: true
+  transactional: true
 
 springdoc:
   api-docs:
@@ -46,7 +47,6 @@ management:
 info:
   app:
     nome: MinhaGrana API
-    versao: '@project.version@'
 
 logging:
   structured:

@@ -15,6 +15,11 @@ java {
     }
 }
 
+springBoot {
+    // Publica versão e data do build em /actuator/info.
+    buildInfo()
+}
+
 repositories {
     mavenCentral()
 }
