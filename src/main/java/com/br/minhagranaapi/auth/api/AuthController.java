@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,14 +15,17 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
-@RequestMapping("/auth")
+@RequestMapping("${minhagrana.api.rotas.auth}")
 @Tag(name = "Autenticação")
 public class AuthController {
 
     private final CadastroService cadastro;
+    private final String caminhoDoUsuarioLogado;
 
-    public AuthController(CadastroService cadastro) {
+    public AuthController(CadastroService cadastro,
+            @Value("${minhagrana.api.prefixo}${minhagrana.api.rotas.usuarios}/me") String caminhoDoUsuarioLogado) {
         this.cadastro = cadastro;
+        this.caminhoDoUsuarioLogado = caminhoDoUsuarioLogado;
     }
 
     @PostMapping("/cadastro")
@@ -33,7 +37,7 @@ public class AuthController {
     @SecurityRequirements
     public ResponseEntity<UsuarioResponse> cadastrar(@Valid @RequestBody CadastroRequest requisicao) {
         var usuario = cadastro.cadastrar(requisicao.paraNovoUsuario());
-        var local = ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/v1/usuarios/me").build().toUri();
+        var local = ServletUriComponentsBuilder.fromCurrentContextPath().path(caminhoDoUsuarioLogado).build().toUri();
         return ResponseEntity.created(local).body(UsuarioResponse.de(usuario));
     }
 }
