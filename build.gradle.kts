@@ -37,6 +37,8 @@ dependencies {
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springdocVersion")
     implementation("io.mongock:mongock-springboot-v3:$mongockVersion")
     implementation("io.mongock:mongodb-springdata-v4-driver:$mongockVersion")
+    // Só o módulo de criptografia (BCrypt). O Spring Security completo entra com o login (HU-05).
+    implementation("org.springframework.security:spring-security-crypto")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
