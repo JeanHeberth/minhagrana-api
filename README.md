@@ -11,6 +11,13 @@ docker compose up -d mongo mongo-express mailpit   # dependências
 
 Ou tudo em containers: `docker compose up -d --build`.
 
+Se a porta 27017 já estiver ocupada (outro MongoDB na máquina), suba em outra porta e aponte a API para ela:
+
+```bash
+MONGO_PORT=27018 docker compose up -d mongo
+MONGODB_URI='mongodb://localhost:27018/minhagrana?directConnection=true' ./gradlew bootRun
+```
+
 | Endereço | O quê |
 |---|---|
 | http://localhost:8089/api/v1 | API |
