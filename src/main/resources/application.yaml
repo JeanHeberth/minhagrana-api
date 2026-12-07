@@ -21,6 +21,15 @@ spring:
     problemdetails:
       enabled: true
 
+minhagrana:
+  api:
+    # Prefixo de todos os controllers da aplicação (Actuator e Swagger ficam fora).
+    prefixo: /api/v1
+    # Caminho base (@RequestMapping) de cada controller.
+    rotas:
+      auth: /auth
+      usuarios: /usuarios
+
 mongock:
   migration-scan-package: com.br.minhagranaapi.shared.migracao
   transactional: true
