@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Receitas e despesas (HU-10). Confere a propriedade da categoria e da conta antes de qualquer regra (RNF02),
- * depois a conta arquivada (RN07) e o tipo da categoria (RN09). Pendente (pago = false) não entra no saldo
+ * depois a conta arquivada (RN07), a categoria desativada e o tipo da categoria (RN09). Pendente (pago = false) não entra no saldo
  * até ser pago (RN04); o saldo é calculado pela agregação das contas.
  */
 @Service
@@ -39,8 +39,15 @@ public class LancamentoService {
     public LancamentoDetalhado criar(String usuarioId, NovoLancamento dados) {
         var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
         var conta = contas.exigirContaQueAceitaLancamentos(usuarioId, dados.contaId());
+        if (!categoria.isAtiva()) {
+            throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
+        }
         if (!categoria.getTipo().name().equals(dados.tipo().name())) {
             throw new RegraDeNegocioException("O tipo da categoria deve ser igual ao do lançamento.");
+        }
+        if (dados.parcelas() != null) {
+            // Decisão P3 do MG-57: o parcelamento (RN11) chega no MG-73, que remove este 422.
+            throw new RegraDeNegocioException("Parcelamento ainda não disponível");
         }
 
         var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
@@ -63,14 +70,19 @@ public class LancamentoService {
 
     /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
     public Lancamento exigirLancamento(String usuarioId, String id) {
-        throw new UnsupportedOperationException("MG-57: a implementar");
+        if (!ObjectId.isValid(id)) {
+            throw naoEncontrado();
+        }
+        return lancamentos.buscar(usuarioId, id).orElseThrow(LancamentoService::naoEncontrado);
     }
 
+    /** Marca como pago; a data enviada substitui a do lançamento, e sem data ela não muda (decisão P1 do MG-57). */
     public LancamentoDetalhado pagar(String usuarioId, String id, LocalDate data) {
         if (!ObjectId.isValid(id)) {
             throw naoEncontrado();
         }
-        var pago = lancamentos.marcarPago(usuarioId, id, null, relogio.instant().truncatedTo(ChronoUnit.MILLIS));
+        var novaData = data == null ? null : data.toString();
+        var pago = lancamentos.marcarPago(usuarioId, id, novaData, relogio.instant().truncatedTo(ChronoUnit.MILLIS));
         if (pago == null) {
             throw naoEncontrado();
         }
