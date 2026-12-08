@@ -68,15 +68,15 @@ class OperacaoIT {
     }
 
     @Test
-    void rotaInexistenteRespondeProblemDetails() throws Exception {
+    void rotaDaApiSemBearerRespondeProblemDetails() throws Exception {
         var resposta = get("/api/v1/rota-que-nao-existe");
 
-        assertThat(resposta.statusCode()).isEqualTo(404);
+        assertThat(resposta.statusCode()).isEqualTo(401);
         assertThat(resposta.headers().firstValue("Content-Type")).hasValueSatisfying(
                 tipo -> assertThat(tipo).startsWith("application/problem+json"));
         assertThat(resposta.body())
-                .contains("\"status\":404")
-                .contains("\"title\":\"Não encontrado\"")
+                .contains("\"status\":401")
+                .contains("\"title\":\"Não autenticado\"")
                 .contains("\"instance\":\"/api/v1/rota-que-nao-existe\"");
     }
 

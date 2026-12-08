@@ -49,6 +49,9 @@ services:
     environment:
       MONGODB_URI: mongodb://mongo:27017/minhagrana?replicaSet=rs0
       SERVER_PORT: 8089
+      JWT_CHAVE_RSA_PRIVADA: "${JWT_CHAVE_RSA_PRIVADA:-}"
+      AUTH_COOKIE_SEGURO: "${AUTH_COOKIE_SEGURO:-true}"
+      AUTH_ORIGENS_PERMITIDAS: "${AUTH_ORIGENS_PERMITIDAS:-}"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8089/actuator/health | grep -q UP"]
       interval: 10s

@@ -29,6 +29,18 @@ MONGODB_URI='mongodb://localhost:27018/minhagrana?directConnection=true' ./gradl
 
 O contrato de referência (design first) é [minhagrana-openapi.yaml](minhagrana-openapi.yaml).
 
+### Sessão JWT
+
+Configure `JWT_CHAVE_RSA_PRIVADA` no ambiente da API com uma chave RSA de pelo menos 2048 bits
+em PKCS#8 DER codificada em Base64. Use a mesma chave em todas as réplicas e mantenha-a em um
+gerenciador de segredos. Sem a variável, a API gera uma chave para uso local que muda a cada
+reinício. Os access tokens emitidos com a chave anterior perdem a validade nesse caso.
+
+Para um frontend em outra origem, configure `AUTH_ORIGENS_PERMITIDAS` com as origens exatas
+separadas por vírgula. O navegador precisa incluir credenciais nas requisições para receber e
+enviar o cookie `refreshToken`. O cookie usa `HttpOnly`, `SameSite=Strict` e exige HTTPS por
+padrão. Use `AUTH_COOKIE_SEGURO=false` apenas para desenvolvimento local em HTTP.
+
 ## Testes
 
 ```bash

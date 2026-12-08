@@ -31,6 +31,13 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
     record CampoErro(String campo, String mensagem) {
     }
 
+    @ExceptionHandler(LoginBloqueadoException.class)
+    ResponseEntity<ProblemDetail> tratarLoginBloqueado(LoginBloqueadoException ex, HttpServletRequest request) {
+        return ResponseEntity.status(ex.tipo().status())
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.segundosRestantes()))
+                .body(tratarErroDeNegocio(ex, request));
+    }
+
     @ExceptionHandler(MinhaGranaException.class)
     ProblemDetail tratarErroDeNegocio(MinhaGranaException ex, HttpServletRequest request) {
         return comInstancia(problema(ex.tipo(), ex.getMessage()), request.getRequestURI());
