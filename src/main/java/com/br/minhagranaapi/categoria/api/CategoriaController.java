@@ -49,10 +49,12 @@ public class CategoriaController {
 
     @GetMapping
     @Operation(operationId = "listarCategorias", summary = "Listar categorias padrão e personalizadas",
-            description = "ativas=false inclui as desativadas. História: HU-09.")
+            description = "História: HU-09.")
     @ApiResponse(responseCode = "200", description = "Categorias.")
     public List<CategoriaResponse> listar(@AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) TipoCategoria tipo, @RequestParam(defaultValue = "true") boolean ativas) {
+            @RequestParam(required = false) TipoCategoria tipo,
+            @Parameter(description = "true (padrão) traz só as categorias ativas; false traz todas, ativas e inativas.")
+            @RequestParam(defaultValue = "true") boolean ativas) {
         return categorias.listar(jwt.getSubject(), tipo, ativas).stream().map(CategoriaResponse::de).toList();
     }
 

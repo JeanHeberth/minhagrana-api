@@ -19,8 +19,10 @@ public record CategoriaRequest(
         @NotNull(message = "é obrigatório")
         TipoCategoria tipo,
 
-        @Schema(example = "pets", maxLength = 60, description = "Nome do ícone do Material Icons.")
-        @Size(max = 60, message = "deve ter no máximo 60 caracteres")
+        @Schema(example = "shopping_cart", maxLength = 40, pattern = "^[a-z0-9_]+$",
+                description = "Opcional. Nome do ícone do Material Symbols (decisão P4 do MG-53).")
+        @Size(max = 40, message = "deve ter no máximo 40 caracteres")
+        @Pattern(regexp = "^[a-z0-9_]+$", message = "deve ter só letras minúsculas, números e _")
         String icone,
 
         @Schema(example = "#2E7D32", pattern = "^#[0-9A-Fa-f]{6}$")

@@ -503,6 +503,8 @@ paths:
             $ref: '#/components/schemas/TipoCategoria'
         - name: ativas
           in: query
+          description: 'true (padrão) traz só as categorias ativas; false traz todas, ativas e inativas (decisão P2 do
+            MG-53).'
           schema:
             type: boolean
             default: true
@@ -1679,6 +1681,9 @@ components:
           $ref: '#/components/schemas/TipoCategoria'
         icone:
           type: string
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          description: Opcional. Nome do ícone do Material Symbols (decisão P4 do MG-53).
           examples:
             - shopping_cart
         cor:
