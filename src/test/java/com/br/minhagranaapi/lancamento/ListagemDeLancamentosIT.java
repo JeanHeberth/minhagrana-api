@@ -233,6 +233,22 @@ class ListagemDeLancamentosIT {
     }
 
     @Test
+    @DisplayName("MG-61 / TS-010 limite de 60 caracteres da busca vale sobre o texto enviado, antes de remover espaços")
+    void limiteDaBuscaSobreOTextoEnviado() throws Exception {
+        var m = massa();
+        var periodo = "?inicio=2026-05-01&fim=2026-05-31";
+
+        assertThat(api().requisicao("GET", LANCAMENTOS + periodo + "&busca=" + "m".repeat(60), m.pessoa().access(), null)
+                .statusCode()).isEqualTo(200);
+        for (var busca : List.of("m".repeat(61), "  " + "m".repeat(58) + "  ")) {
+            var resposta = api().requisicao("GET", LANCAMENTOS + periodo + "&busca=" + codificar(busca),
+                    m.pessoa().access(), null);
+            assertThat(resposta.statusCode()).as("%d caracteres", busca.length()).isEqualTo(400);
+            assertThat(erros(resposta)).contains("busca");
+        }
+    }
+
+    @Test
     @DisplayName("MG-61 / TS-005 início depois do fim responde 400 no campo fim")
     void inicioDepoisDoFimResponde400() throws Exception {
         var m = massa();
