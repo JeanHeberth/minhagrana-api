@@ -96,7 +96,7 @@ class CategoriaIT {
     }
 
     @Test
-    @DisplayName("MG-53 / TS-003 cria personalizada e nome repetido no mesmo tipo responde 409")
+    @DisplayName("MG-53 / TS-003 e TS-006 cria personalizada; nome repetido ou de padrão no mesmo tipo responde 409")
     void criaPersonalizadaENomeRepetidoResponde409() throws Exception {
         var pessoa = cadastrarEEntrar();
         var outra = cadastrarEEntrar();
@@ -124,6 +124,8 @@ class CategoriaIT {
                 .isEqualTo("Já existe uma categoria com este nome neste tipo.");
         assertThat(requisicao("POST", CATEGORIAS, pessoa.access(), "{\"nome\":\"Mercado\",\"tipo\":\"DESPESA\"}")
                 .statusCode()).isEqualTo(409);
+        assertThat(requisicao("POST", CATEGORIAS, pessoa.access(), "{\"nome\":\"Mercado\",\"tipo\":\"RECEITA\"}")
+                .statusCode()).isEqualTo(201);
 
         assertThat(requisicao("POST", CATEGORIAS, pessoa.access(), "{\"nome\":\"Pets\",\"tipo\":\"RECEITA\"}")
                 .statusCode()).isEqualTo(201);
@@ -133,7 +135,7 @@ class CategoriaIT {
     }
 
     @Test
-    @DisplayName("MG-53 / TS-003 edita a personalizada e nome repetido na edição responde 409")
+    @DisplayName("MG-53 / TS-003, TS-006 e TS-008 edita a personalizada; sem lançamentos pode trocar o tipo")
     void editaPersonalizada() throws Exception {
         var pessoa = cadastrarEEntrar();
         var pets = criar(pessoa, "Pets", "DESPESA");
@@ -155,12 +157,14 @@ class CategoriaIT {
                 "{\"nome\":\"Viagem\",\"tipo\":\"DESPESA\"}").statusCode()).isEqualTo(409);
         assertThat(requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
                 "{\"nome\":\"Lazer\",\"tipo\":\"DESPESA\"}").statusCode()).isEqualTo(409);
-        assertThat(requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
-                "{\"nome\":\"Pet shop\",\"tipo\":\"RECEITA\"}").statusCode()).isEqualTo(200);
+        var trocaDeTipo = requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
+                "{\"nome\":\"Pet shop\",\"tipo\":\"RECEITA\"}");
+        assertThat(trocaDeTipo.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(trocaDeTipo.body()).path("tipo").asString()).isEqualTo("RECEITA");
     }
 
     @Test
-    @DisplayName("MG-53 / TS-004 personalizada com lançamentos responde 409 ao excluir e pode ser desativada (RN08)")
+    @DisplayName("MG-53 / TS-004, TS-007 e TS-008 com lançamentos não é excluída nem muda de tipo e pode ser desativada")
     void personalizadaComLancamentosSoPodeSerDesativada() throws Exception {
         var pessoa = cadastrarEEntrar();
         var pets = criar(pessoa, "Pets", "DESPESA");
@@ -170,8 +174,12 @@ class CategoriaIT {
         assertThat(exclusao.statusCode()).isEqualTo(409);
         assertThat(json.readTree(exclusao.body()).path("detail").asString())
                 .isEqualTo("A categoria tem lançamentos e só pode ser desativada.");
-        assertThat(requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
-                "{\"nome\":\"Pets\",\"tipo\":\"RECEITA\"}").statusCode()).isEqualTo(409);
+        var trocaDeTipo = requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
+                "{\"nome\":\"Pets\",\"tipo\":\"RECEITA\"}");
+        assertThat(trocaDeTipo.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(trocaDeTipo.body()).path("detail").asString())
+                .isEqualTo("A categoria tem lançamentos e não pode mudar de tipo.");
+        assertThat(nomes(requisicao("GET", CATEGORIAS + "?tipo=DESPESA", pessoa.access(), null))).contains("Pets");
 
         assertThat(requisicao("PATCH", CATEGORIAS + "/" + pets + "/desativar", pessoa.access(), null).statusCode())
                 .isEqualTo(204);
@@ -227,7 +235,7 @@ class CategoriaIT {
     }
 
     @Test
-    @DisplayName("MG-53 payload inválido responde 400 indicando o campo")
+    @DisplayName("MG-53 / TS-009 payload inválido responde 400 indicando o campo, inclusive o ícone")
     void payloadInvalidoIndicaOCampo() throws Exception {
         var pessoa = cadastrarEEntrar();
         var pets = criar(pessoa, "Pets", "DESPESA");
@@ -238,14 +246,24 @@ class CategoriaIT {
         campoInvalido(pessoa, "POST", CATEGORIAS, "{\"nome\":\"A\"}", "tipo");
         campoInvalido(pessoa, "POST", CATEGORIAS, "{\"nome\":\"A\",\"tipo\":\"TRANSFERENCIA_SAIDA\"}", "tipo");
         campoInvalido(pessoa, "POST", CATEGORIAS, "{\"nome\":\"A\",\"tipo\":\"DESPESA\",\"cor\":\"azul\"}", "cor");
-        campoInvalido(pessoa, "POST", CATEGORIAS,
-                "{\"nome\":\"A\",\"tipo\":\"DESPESA\",\"icone\":\"" + "i".repeat(61) + "\"}", "icone");
+        for (var icone : List.of("i".repeat(41), "Shopping-Cart", "shopping cart", "SHOPPING_CART", "carrinho-1", "")) {
+            campoInvalido(pessoa, "POST", CATEGORIAS,
+                    "{\"nome\":\"A\",\"tipo\":\"DESPESA\",\"icone\":\"" + icone + "\"}", "icone");
+        }
+        campoInvalido(pessoa, "PUT", CATEGORIAS + "/" + pets,
+                "{\"nome\":\"Pets\",\"tipo\":\"DESPESA\",\"icone\":\"Shopping-Cart\"}", "icone");
         campoInvalido(pessoa, "PUT", CATEGORIAS + "/" + pets, "{\"nome\":\"\",\"tipo\":\"DESPESA\"}", "nome");
         assertThat(requisicao("GET", CATEGORIAS + "?tipo=OUTRO", pessoa.access(), null).statusCode()).isEqualTo(400);
 
         var limite = requisicao("POST", CATEGORIAS, pessoa.access(),
-                "{\"nome\":\"" + "b".repeat(40) + "\",\"tipo\":\"RECEITA\",\"icone\":\"" + "i".repeat(60) + "\"}");
+                "{\"nome\":\"" + "b".repeat(40) + "\",\"tipo\":\"RECEITA\",\"icone\":\"" + "i".repeat(40) + "\"}");
         assertThat(limite.statusCode()).isEqualTo(201);
+        var materialSymbols = requisicao("POST", CATEGORIAS, pessoa.access(),
+                "{\"nome\":\"Mercado 2\",\"tipo\":\"DESPESA\",\"icone\":\"shopping_cart_2\"}");
+        assertThat(materialSymbols.statusCode()).isEqualTo(201);
+        assertThat(json.readTree(materialSymbols.body()).path("icone").asString()).isEqualTo("shopping_cart_2");
+        assertThat(requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
+                "{\"nome\":\"Pets\",\"tipo\":\"DESPESA\",\"icone\":\"pets\"}").statusCode()).isEqualTo(200);
     }
 
     @Test
