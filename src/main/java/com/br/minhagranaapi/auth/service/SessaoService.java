@@ -6,20 +6,17 @@ import com.br.minhagranaapi.auth.repository.SessaoRepository;
 import com.br.minhagranaapi.shared.config.JwtConfig;
 import com.br.minhagranaapi.shared.erro.CredencialInvalidaException;
 import com.br.minhagranaapi.shared.erro.LoginBloqueadoException;
-import com.mongodb.MongoException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
+import com.br.minhagranaapi.shared.seguranca.HashSha256;
+import com.br.minhagranaapi.shared.seguranca.SenhaRn02;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.bson.types.ObjectId;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -28,8 +25,6 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class SessaoService {
@@ -38,23 +33,22 @@ public class SessaoService {
     static final Duration VALIDADE_ACCESS = Duration.ofMinutes(15);
     static final Duration DURACAO_BLOQUEIO = Duration.ofMinutes(15);
     private static final int LIMITE_TENTATIVAS = 5;
-    private static final int RETENTATIVAS_TRANSACAO = 5;
 
     private final SessaoRepository sessoes;
     private final PasswordEncoder senhas;
     private final Clock relogio;
     private final JwtEncoder jwt;
-    private final TransactionTemplate transacao;
+    private final TransacoesMongo transacoes;
     private final SecureRandom aleatorio = new SecureRandom();
     private final String hashParaUsuarioDesconhecido;
 
     public SessaoService(SessaoRepository sessoes, PasswordEncoder senhas, Clock relogio, JwtEncoder jwt,
-            PlatformTransactionManager transacoes) {
+            TransacoesMongo transacoes) {
         this.sessoes = sessoes;
         this.senhas = senhas;
         this.relogio = relogio;
         this.jwt = jwt;
-        this.transacao = new TransactionTemplate(transacoes);
+        this.transacoes = transacoes;
         this.hashParaUsuarioDesconhecido = senhas.encode(UUID.randomUUID().toString());
     }
 
@@ -83,7 +77,7 @@ public class SessaoService {
                 throw new CredencialInvalidaException();
             }
             var usuarioId = new ObjectId(usuario.getId());
-            return emTransacao(() -> {
+            return transacoes.executar(() -> {
                 if (!sessoes.serializarSessoes(usuarioId)) {
                     throw new CredencialInvalidaException();
                 }
@@ -93,7 +87,7 @@ public class SessaoService {
     }
 
     private void registrarErroDeEmailDesconhecido(String email, String senha) {
-        var id = calcularHash(email);
+        var id = HashSha256.calcular(email);
         var anterior = sessoes.buscarTentativasDeEmailDesconhecido(id);
         verificarBloqueio(anterior == null ? null : anterior.bloqueadoAte(), agora());
         conferirSenha(senha, hashParaUsuarioDesconhecido);
@@ -121,7 +115,7 @@ public class SessaoService {
 
     public TokensDaSessao renovar(String refreshToken) {
         var hash = hashDoRefresh(refreshToken);
-        var resposta = emTransacao(() -> {
+        var resposta = transacoes.executar(() -> {
             var token = sessoes.buscarToken(hash);
             var agora = agora();
             if (tokenInvalido(token, agora) || !sessoes.serializarSessoes(token.usuarioId())) {
@@ -147,7 +141,7 @@ public class SessaoService {
 
     public void sair(String refreshToken) {
         var hash = hashDoRefresh(refreshToken);
-        var revogado = emTransacao(() -> {
+        var revogado = transacoes.executar(() -> {
             var token = sessoes.buscarToken(hash);
             var agora = agora();
             if (tokenInvalido(token, agora) || token.revogadoEm() != null
@@ -164,7 +158,7 @@ public class SessaoService {
 
     private boolean conferirSenha(String senha, String hash) {
         // BCrypt usa no máximo 72 bytes. Recuse senhas maiores antes de comparar.
-        return senha.getBytes(StandardCharsets.UTF_8).length <= 72 && senhas.matches(senha, hash);
+        return SenhaRn02.aceitaPeloBCrypt(senha) && senhas.matches(senha, hash);
     }
 
     private TokensDaSessao emitir(ObjectId usuarioId, ObjectId tokenId, Instant agora) {
@@ -187,39 +181,10 @@ public class SessaoService {
         if (token == null || token.length() != 46 || !token.startsWith("rt_")) {
             throw new CredencialInvalidaException();
         }
-        return calcularHash(token);
-    }
-
-    private static String calcularHash(String valor) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(valor.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 indisponível.", ex);
-        }
+        return HashSha256.calcular(token);
     }
 
     private Instant agora() {
         return relogio.instant().truncatedTo(ChronoUnit.MILLIS);
-    }
-
-    private <T> T emTransacao(Supplier<T> operacao) {
-        for (int tentativa = 1; ; tentativa++) {
-            try {
-                return transacao.execute(status -> operacao.get());
-            } catch (RuntimeException erro) {
-                if (tentativa == RETENTATIVAS_TRANSACAO || !erroTransitorio(erro)) {
-                    throw erro;
-                }
-            }
-        }
-    }
-
-    private static boolean erroTransitorio(Throwable erro) {
-        for (var causa = erro; causa != null; causa = causa.getCause()) {
-            if (causa instanceof MongoException mongo && mongo.hasErrorLabel(MongoException.TRANSIENT_TRANSACTION_ERROR_LABEL)) {
-                return true;
-            }
-        }
-        return false;
     }
 }
