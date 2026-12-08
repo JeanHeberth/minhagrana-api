@@ -8,9 +8,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,6 +34,18 @@ public class LancamentoController {
     public LancamentoController(LancamentoService lancamentos, ValidadorDeCorpo corpo) {
         this.lancamentos = lancamentos;
         this.corpo = corpo;
+    }
+
+    @GetMapping
+    @Operation(operationId = "listarLancamentos", summary = "Listar lançamentos com filtros e totais",
+            description = "Padrão: mês atual, data decrescente, 20 por página. Início depois do fim responde 400. "
+                    + "História: HU-11.")
+    @ApiResponse(responseCode = "200", description = "Página de lançamentos.")
+    @ApiResponse(responseCode = "400", description = "Parâmetro inválido ou início depois do fim.")
+    public PaginaLancamentosResponse listar(@AuthenticationPrincipal Jwt jwt,
+            @ParameterObject @Valid ListagemRequest consulta) {
+        return PaginaLancamentosResponse.de(lancamentos.listar(jwt.getSubject(), consulta.paraFiltro(),
+                consulta.ordenacao(), consulta.pagina(), consulta.tamanho()));
     }
 
     @PostMapping

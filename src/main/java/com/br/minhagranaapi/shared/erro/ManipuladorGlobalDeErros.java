@@ -29,6 +29,7 @@ import tools.jackson.databind.exc.MismatchedInputException;
 public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ManipuladorGlobalDeErros.class);
+    private static final String TIPO_ERRADO = "tem tipo ou valor inválido";
 
     record CampoErro(String campo, String mensagem) {
     }
@@ -65,7 +66,8 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         var problema = problema(TipoDeErro.DADOS_INVALIDOS, "Um ou mais campos estão inválidos.");
         List<CampoErro> erros = ex.getBindingResult().getFieldErrors().stream()
-                .map(erro -> new CampoErro(erro.getField(), erro.getDefaultMessage()))
+                .map(erro -> new CampoErro(erro.getField(),
+                        erro.isBindingFailure() ? TIPO_ERRADO : erro.getDefaultMessage()))
                 .toList();
         problema.setProperty("erros", erros);
         return handleExceptionInternal(ex, problema, headers, status, request);
@@ -80,7 +82,7 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
             return handleExceptionInternal(ex, problema, headers, status, request);
         }
         var problema = problema(TipoDeErro.DADOS_INVALIDOS, "Um ou mais campos estão inválidos.");
-        problema.setProperty("erros", List.of(new CampoErro(campo, "tem tipo ou valor inválido")));
+        problema.setProperty("erros", List.of(new CampoErro(campo, TIPO_ERRADO)));
         return handleExceptionInternal(ex, problema, headers, status, request);
     }
 
