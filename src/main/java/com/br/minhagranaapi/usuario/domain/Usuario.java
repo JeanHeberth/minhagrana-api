@@ -1,33 +1,18 @@
 package com.br.minhagranaapi.usuario.domain;
 
+import com.br.minhagranaapi.shared.persistencia.DocumentoComDatas;
 import java.time.Instant;
-import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
-import org.springframework.data.mongodb.core.mapping.Field;
-import org.springframework.data.mongodb.core.mapping.FieldType;
 
 /** Documento da coleção usuarios (seção 5.2). O e-mail é gravado em minúsculas (RN01). */
 @Document("usuarios")
-public class Usuario {
+public class Usuario extends DocumentoComDatas {
 
-    @Id
-    @Field(targetType = FieldType.OBJECT_ID)
-    private String id;
     private String nome;
     private String email;
     private String senhaHash;
     private int tentativasLogin;
     private Instant bloqueadoAte;
-    private Instant criadoEm;
-    private Instant atualizadoEm;
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
 
     public String getNome() {
         return nome;
@@ -69,25 +54,9 @@ public class Usuario {
         this.bloqueadoAte = bloqueadoAte;
     }
 
-    public Instant getCriadoEm() {
-        return criadoEm;
-    }
-
-    public void setCriadoEm(Instant criadoEm) {
-        this.criadoEm = criadoEm;
-    }
-
-    public Instant getAtualizadoEm() {
-        return atualizadoEm;
-    }
-
-    public void setAtualizadoEm(Instant atualizadoEm) {
-        this.atualizadoEm = atualizadoEm;
-    }
-
     /** Nunca expõe o hash da senha em log ou depuração (RNF03). */
     @Override
     public String toString() {
-        return "Usuario[id=" + id + "]";
+        return "Usuario[id=" + getId() + "]";
     }
 }

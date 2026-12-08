@@ -1,8 +1,7 @@
 package com.br.minhagranaapi.conta.domain;
 
+import com.br.minhagranaapi.shared.persistencia.DocumentoComDono;
 import java.math.BigDecimal;
-import java.time.Instant;
-import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
@@ -12,37 +11,14 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
  * como Decimal128. O saldo atual não é gravado: é calculado a partir dos lançamentos (RN04).
  */
 @Document("contas")
-public class Conta {
+public class Conta extends DocumentoComDono {
 
-    @Id
-    @Field(targetType = FieldType.OBJECT_ID)
-    private String id;
-    @Field(targetType = FieldType.OBJECT_ID)
-    private String usuarioId;
     private String nome;
     private TipoConta tipo;
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal saldoInicial;
     private String cor;
     private boolean arquivada;
-    private Instant criadoEm;
-    private Instant atualizadoEm;
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getUsuarioId() {
-        return usuarioId;
-    }
-
-    public void setUsuarioId(String usuarioId) {
-        this.usuarioId = usuarioId;
-    }
 
     public String getNome() {
         return nome;
@@ -84,24 +60,8 @@ public class Conta {
         this.arquivada = arquivada;
     }
 
-    public Instant getCriadoEm() {
-        return criadoEm;
-    }
-
-    public void setCriadoEm(Instant criadoEm) {
-        this.criadoEm = criadoEm;
-    }
-
-    public Instant getAtualizadoEm() {
-        return atualizadoEm;
-    }
-
-    public void setAtualizadoEm(Instant atualizadoEm) {
-        this.atualizadoEm = atualizadoEm;
-    }
-
     @Override
     public String toString() {
-        return "Conta[id=" + id + "]";
+        return "Conta[id=" + getId() + "]";
     }
 }
