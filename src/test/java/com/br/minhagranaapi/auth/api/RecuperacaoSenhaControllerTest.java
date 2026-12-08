@@ -60,6 +60,15 @@ class RecuperacaoSenhaControllerTest {
     }
 
     @Test
+    void senhaCurtaESemNumeroGeraUmUnicoErroNoCampoNovaSenha() throws Exception {
+        mvc.perform(post("/api/v1/auth/redefinir-senha").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"tok\",\"novaSenha\":\"fraca\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.length()").value(1))
+                .andExpect(jsonPath("$.erros[0].campo").value("novaSenha"));
+    }
+
+    @Test
     void novaSenhaForaDaRn02Responde400NoCampoNovaSenha() throws Exception {
         mvc.perform(post("/api/v1/auth/redefinir-senha").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"token\":\"tok\",\"novaSenha\":\"semnumero\"}"))
