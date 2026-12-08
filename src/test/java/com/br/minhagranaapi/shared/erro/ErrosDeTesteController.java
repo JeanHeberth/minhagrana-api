@@ -1,5 +1,6 @@
 package com.br.minhagranaapi.shared.erro;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
@@ -10,7 +11,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Controller só de teste para provocar cada tipo de erro. */
+/** Controller só de teste para provocar cada tipo de erro. Fica fora do OpenAPI gerado (não faz parte do contrato). */
+@Hidden
 @RestController
 @RequestMapping("/teste-erros")
 class ErrosDeTesteController {

@@ -22,7 +22,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
 
       # Testes unitários e de integração (Testcontainers sobe o MongoDB 8 em replica set) + JaCoCo.
-      - name: Build
+      # O ContratoOpenApiIT compara o OpenAPI gerado com minhagrana-openapi.yaml e falha se houver
+      # operação implementada fora do contrato.
+      - name: Build, testes e contrato OpenAPI
         run: ./gradlew build
 
       - name: Relatório de cobertura
