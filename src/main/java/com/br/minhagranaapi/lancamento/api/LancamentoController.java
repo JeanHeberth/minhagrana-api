@@ -75,7 +75,8 @@ public class LancamentoController {
     @ApiResponse(responseCode = "200", description = "Lançamento atualizado; saldos recalculados.")
     @ApiResponse(responseCode = "400", description = "Dados inválidos (RN03, RN14).")
     @ApiResponse(responseCode = "404", description = "Lançamento, conta ou categoria não existe ou é de outro usuário.")
-    @ApiResponse(responseCode = "422", description = "Categoria de tipo diferente do lançamento (RN09).")
+    @ApiResponse(responseCode = "422", description = "Lado de transferência, troca para conta arquivada ou categoria "
+            + "desativada, ou categoria de tipo diferente (RN07, RN09).")
     public LancamentoResponse editar(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = ID) @PathVariable String id, @RequestBody LancamentoUpdateRequest requisicao) {
         lancamentos.exigirLancamento(jwt.getSubject(), id);
@@ -83,12 +84,23 @@ public class LancamentoController {
         return LancamentoResponse.de(lancamentos.editar(jwt.getSubject(), id, requisicao.paraEdicao()));
     }
 
+    @GetMapping("/{id}")
+    @Operation(operationId = "detalharLancamento", summary = "Detalhar lançamento", description = "História: HU-12.")
+    @ApiResponse(responseCode = "200", description = "Lançamento.")
+    @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
+    public LancamentoResponse detalhar(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(description = ID) @PathVariable String id) {
+        return LancamentoResponse.de(lancamentos.detalharLancamento(jwt.getSubject(), id));
+    }
+
+    /** Sem parcelas antes do MG-73, qualquer escopo válido exclui só o lançamento indicado (decisão D6 do MG-65). */
     @DeleteMapping("/{id}")
     @Operation(operationId = "excluirLancamento", summary = "Excluir lançamento", description = "História: HU-12.")
     @ApiResponse(responseCode = "204", description = "Lançamento excluído.")
+    @ApiResponse(responseCode = "400", description = "Escopo fora de ESTA, FUTURAS ou TODAS.")
     @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
     public ResponseEntity<Void> excluir(@AuthenticationPrincipal Jwt jwt,
-            @Parameter(description = ID) @PathVariable String id) {
+            @Parameter(description = ID) @PathVariable String id, @ParameterObject @Valid ExclusaoRequest consulta) {
         lancamentos.excluir(jwt.getSubject(), id);
         return ResponseEntity.noContent().build();
     }

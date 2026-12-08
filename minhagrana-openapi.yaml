@@ -1786,11 +1786,13 @@ components:
           $ref: '#/components/schemas/ObjectId'
         pago:
           type: boolean
+          description: Ausente mantém o valor atual (decisão D4 do MG-65).
         observacao:
           type:
             - string
             - 'null'
           maxLength: 500
+          description: Ausente mantém o valor atual; null limpa o campo (decisão D4 do MG-65).
     PagarRequest:
       type: object
       properties:
