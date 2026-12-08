@@ -261,4 +261,16 @@ class ContaServiceTest {
         assertThat(servico.listar(USUARIO, true)).isEmpty();
         verify(repositorio, never()).movimentoPago(anyString(), anyCollection());
     }
+
+    @Test
+    void exigirContaDevolveAContaDoUsuarioMesmoArquivadaE404ParaOutroUsuarioOuIdInvalido() {
+        var arquivada = conta(CONTA, "0", true);
+        contaExiste(arquivada);
+        assertThat(servico.exigirConta(USUARIO, CONTA)).isSameAs(arquivada);
+
+        when(repositorio.buscar(USUARIO, "665f1c2a9b1e8a3d4c5b6a99")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> servico.exigirConta(USUARIO, "665f1c2a9b1e8a3d4c5b6a99"))
+                .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Conta não encontrada.");
+        assertThatThrownBy(() -> servico.exigirConta(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
+    }
 }

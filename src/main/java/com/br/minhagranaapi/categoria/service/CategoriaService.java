@@ -53,6 +53,11 @@ public class CategoriaService {
         }
     }
 
+    /** Categoria padrão ou do usuário; 404 se não existir ou for de outro (RN05). */
+    public Categoria exigirVisivel(String usuarioId, String id) {
+        throw new UnsupportedOperationException("MG-57: a implementar");
+    }
+
     /** Busca a categoria visível ao usuário: 404 se não existir ou for de outro (RN05), 403 se for padrão (RN08). */
     public Categoria exigirPersonalizada(String usuarioId, String id) {
         if (!ObjectId.isValid(id)) {

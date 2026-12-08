@@ -101,6 +101,11 @@ public class ContaService {
         alterarArquivada(usuarioId, id, false);
     }
 
+    /** Conta do usuário, arquivada ou não; 404 se não existir ou for de outro (RN05). */
+    public Conta exigirConta(String usuarioId, String id) {
+        throw new UnsupportedOperationException("MG-57: a implementar");
+    }
+
     /** RN07: conta arquivada não recebe lançamentos. Usado pelo módulo de lançamentos. */
     public Conta exigirContaQueAceitaLancamentos(String usuarioId, String id) {
         var conta = buscar(usuarioId, id);
