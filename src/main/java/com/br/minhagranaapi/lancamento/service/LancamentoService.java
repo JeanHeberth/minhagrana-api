@@ -7,6 +7,7 @@ import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.lancamento.domain.Totais;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
@@ -101,7 +102,10 @@ public class LancamentoService {
         return detalhar(usuarioId, pago);
     }
 
-    /** Lista do período (padrão: mês atual em São Paulo), com filtros combinados e paginação (HU-11). */
+    /**
+     * Lista do período (padrão: mês atual em São Paulo), com filtros combinados e paginação (HU-11). Os totais
+     * seguem o filtro inteiro: sem pago, somam pagos e pendentes; transferências ficam fora (decisão P1 do MG-61).
+     */
     public PaginaDeLancamentos listar(String usuarioId, FiltroDeLancamentos filtro, Ordenacao ordem, int pagina,
             int tamanho) {
         var filtros = resolver(filtro);
@@ -117,7 +121,11 @@ public class LancamentoService {
                         : new Referencia(item.getCategoriaId(), nomesDasCategorias.get(item.getCategoriaId()))))
                 .toList();
         var paginas = (int) ((total + tamanho - 1) / tamanho);
-        return new PaginaDeLancamentos(conteudo, pagina, tamanho, total, paginas, null);
+        var somas = lancamentos.somar(usuarioId, filtros);
+        var receitas = somas[0].setScale(2, RoundingMode.HALF_EVEN);
+        var despesas = somas[1].setScale(2, RoundingMode.HALF_EVEN);
+        return new PaginaDeLancamentos(conteudo, pagina, tamanho, total, paginas,
+                new Totais(receitas, despesas, receitas.subtract(despesas)));
     }
 
     private PeriodoEFiltros resolver(FiltroDeLancamentos filtro) {

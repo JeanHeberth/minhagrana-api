@@ -14,10 +14,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.bson.Document;
+import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.aggregation.Aggregation;
 import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Update;
@@ -65,7 +67,26 @@ public class LancamentoRepository {
 
     /** Somas de RECEITA e DESPESA do filtro (pagos e pendentes, salvo filtro de pago), na ordem receitas, despesas. */
     public BigDecimal[] somar(String usuarioId, PeriodoEFiltros filtros) {
-        throw new UnsupportedOperationException();
+        var filtro = new Criteria().andOperator(doFiltro(usuarioId, filtros),
+                Criteria.where("tipo").in("RECEITA", "DESPESA"));
+        var agregacao = Aggregation.newAggregation(Aggregation.match(filtro),
+                contexto -> new Document("$group", new Document("_id", null)
+                        .append("receitas", somaDoTipo("RECEITA"))
+                        .append("despesas", somaDoTipo("DESPESA"))));
+        var resultado = mongo.aggregate(agregacao, "lancamentos", Document.class).getUniqueMappedResult();
+        if (resultado == null) {
+            return new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO};
+        }
+        return new BigDecimal[] {decimal(resultado.get("receitas")), decimal(resultado.get("despesas"))};
+    }
+
+    private static Document somaDoTipo(String tipo) {
+        return new Document("$sum", new Document("$cond",
+                List.of(new Document("$eq", List.of("$tipo", tipo)), "$valor", new Decimal128(BigDecimal.ZERO))));
+    }
+
+    private static BigDecimal decimal(Object valor) {
+        return valor instanceof Decimal128 decimal ? decimal.bigDecimalValue() : new BigDecimal(valor.toString());
     }
 
     public long contar(String usuarioId, PeriodoEFiltros filtros) {
