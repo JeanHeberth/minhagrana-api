@@ -72,10 +72,10 @@ paths:
         - Autenticação
       summary: Entrar
       operationId: login
-      description: 'Credencial errada responde 401 com mensagem genérica, sem dizer qual campo errou.
-
-
-        História: HU-05.'
+      description: >-
+        Credencial inválida responde 401 com mensagem genérica. Após cinco erros consecutivos em uma
+        conta, novas tentativas respondem 429 por 15 minutos, inclusive com a senha correta (RN16).
+        História HU-05.
       requestBody:
         required: true
         content:
@@ -88,6 +88,9 @@ paths:
       responses:
         '200':
           description: Login feito.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/CookieRefresh'
           content:
             application/json:
               schema:
@@ -110,10 +113,16 @@ paths:
         - Autenticação
       summary: Renovar sessão
       operationId: renovarSessao
-      description: 'Reuso de um refresh token já rotacionado revoga todas as sessões (RN17).
-
-
-        História: HU-05.'
+      description: >-
+        Aceita o refresh token pelo corpo ou pelo cookie refreshToken. O reuso de um refresh token
+        rotacionado e ainda dentro da validade revoga todos os refresh tokens da conta (RN17).
+        Os access tokens já emitidos vencem no prazo original. História HU-05.
+      parameters:
+        - name: refreshToken
+          in: cookie
+          description: Necessário quando o refresh token não for enviado no corpo.
+          schema:
+            type: string
       requestBody:
         required: false
         content:
@@ -123,11 +132,16 @@ paths:
       responses:
         '200':
           description: Novo par de tokens. O refresh token anterior deixa de valer.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/CookieRefresh'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenResponse'
               example: *id001
+        '400':
+          $ref: '#/components/responses/Validacao'
         '401':
           $ref: '#/components/responses/NaoAutenticado'
       security: []
@@ -137,7 +151,13 @@ paths:
         - Autenticação
       summary: Sair
       operationId: logout
-      description: 'História: HU-05.'
+      description: Revoga o refresh token enviado no corpo ou no cookie refreshToken. História HU-05.
+      parameters:
+        - name: refreshToken
+          in: cookie
+          description: Necessário quando o refresh token não for enviado no corpo.
+          schema:
+            type: string
       requestBody:
         required: false
         content:
@@ -146,9 +166,17 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '204':
-          description: Refresh token revogado.
+          description: Refresh token revogado e cookie removido.
+          headers:
+            Set-Cookie:
+              description: Remove o cookie refreshToken.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Validacao'
         '401':
           $ref: '#/components/responses/NaoAutenticado'
+      security: []
   /auth/recuperar-senha:
     post:
       tags:
@@ -1202,6 +1230,11 @@ paths:
                 status: UP
       security: []
 components:
+  headers:
+    CookieRefresh:
+      description: Cookie refreshToken com HttpOnly, SameSite=Strict e validade de 7 dias. Secure é habilitado por padrão.
+      schema:
+        type: string
   securitySchemes:
     bearerAuth:
       type: http
@@ -1348,7 +1381,7 @@ components:
             type: https://minhagrana.dev/erros/muitas-tentativas
             title: Muitas tentativas
             status: 429
-            detail: Tente novamente em 15 minutos.
+            detail: Tente novamente após o período de bloqueio.
   schemas:
     ObjectId:
       type: string
@@ -1468,6 +1501,7 @@ components:
       type: object
       required:
         - accessToken
+        - refreshToken
         - tokenType
         - expiresIn
       properties:
