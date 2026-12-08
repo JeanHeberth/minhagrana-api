@@ -110,6 +110,10 @@ public class LancamentoService {
         }
     }
 
+    public LancamentoDetalhado detalharLancamento(String usuarioId, String id) {
+        throw new UnsupportedOperationException("MG-65: a implementar");
+    }
+
     /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
     public Lancamento exigirLancamento(String usuarioId, String id) {
         if (!ObjectId.isValid(id)) {

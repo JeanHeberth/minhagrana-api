@@ -186,4 +186,108 @@ class EdicaoDeLancamentoTest {
         assertThatThrownBy(() -> servico.excluir(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
         verify(repositorio, never()).remover(USUARIO, "x");
     }
+
+    @Test
+    void detalhaLancamentoDoUsuarioComReferenciasD1() {
+        when(repositorio.buscar(USUARIO, LANCAMENTO)).thenReturn(Optional.of(existente()));
+        when(contas.exigirConta(USUARIO, CONTA_ANTIGA)).thenReturn(conta(CONTA_ANTIGA, "Nubank"));
+        when(categorias.exigirVisivel(USUARIO, CATEGORIA)).thenReturn(categoria(TipoCategoria.DESPESA));
+
+        var detalhe = servico.detalharLancamento(USUARIO, LANCAMENTO);
+
+        assertThat(detalhe.lancamento().getDescricao()).isEqualTo("Mercado");
+        assertThat(detalhe.conta()).isEqualTo(new Referencia(CONTA_ANTIGA, "Nubank"));
+        assertThat(detalhe.categoria()).isEqualTo(new Referencia(CATEGORIA, "Mercado"));
+    }
+
+    @Test
+    void detalharDeOutroUsuarioOuIdInvalidoDa404D1() {
+        when(repositorio.buscar(anyString(), anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servico.detalharLancamento(USUARIO, LANCAMENTO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> servico.detalharLancamento(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void moverParaContaArquivadaDa422D2() {
+        cenarioValido();
+        var arquivada = conta(CONTA_NOVA, "Antiga");
+        arquivada.setArquivada(true);
+        when(contas.exigirConta(USUARIO, CONTA_NOVA)).thenReturn(arquivada);
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RegraDeNegocioException.class)
+                .hasMessage("A conta está arquivada e não aceita lançamentos.");
+        verify(repositorio, never()).atualizar(any());
+    }
+
+    @Test
+    void editarNaMesmaContaArquivadaEhPermitidoD2() {
+        cenarioValido();
+        var arquivada = conta(CONTA_ANTIGA, "Antiga");
+        arquivada.setArquivada(true);
+        when(contas.exigirConta(USUARIO, CONTA_ANTIGA)).thenReturn(arquivada);
+
+        var editado = servico.editar(USUARIO, LANCAMENTO,
+                new EdicaoDeLancamento("Feira", new BigDecimal("80"), LocalDate.of(2026, 12, 5), CONTA_ANTIGA, CATEGORIA));
+
+        assertThat(editado.lancamento().getContaId()).isEqualTo(CONTA_ANTIGA);
+    }
+
+    @Test
+    void trocarParaCategoriaDesativadaDa422EManterAJaDesativadaEhPermitidoD3() {
+        cenarioValido();
+        var desativada = categoria(TipoCategoria.DESPESA);
+        desativada.setAtiva(false);
+        when(categorias.exigirVisivel(USUARIO, CATEGORIA)).thenReturn(desativada);
+        assertThat(servico.editar(USUARIO, LANCAMENTO, edicao()).categoria().id()).isEqualTo(CATEGORIA);
+
+        var outra = categoria(TipoCategoria.DESPESA);
+        outra.setId("665f1c2a9b1e8a3d4c5b6a21");
+        outra.setAtiva(false);
+        when(categorias.exigirVisivel(USUARIO, "665f1c2a9b1e8a3d4c5b6a21")).thenReturn(outra);
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, new EdicaoDeLancamento("Feira", BigDecimal.TEN,
+                LocalDate.of(2026, 12, 5), CONTA_NOVA, "665f1c2a9b1e8a3d4c5b6a21")))
+                .isInstanceOf(RegraDeNegocioException.class)
+                .hasMessage("A categoria está desativada e não aceita lançamentos.");
+    }
+
+    @Test
+    void pagoEObservacaoAusentesMantemOValorAtualD4() {
+        cenarioValido();
+
+        var editado = servico.editar(USUARIO, LANCAMENTO, edicao());
+
+        assertThat(editado.lancamento().isPago()).isFalse();
+        assertThat(editado.lancamento().getObservacao()).isEqualTo("Original");
+    }
+
+    @Test
+    void pagoEObservacaoInformadosSubstituemEObservacaoNulaLimpaD4() {
+        cenarioValido();
+
+        var comValores = servico.editar(USUARIO, LANCAMENTO, new EdicaoDeLancamento("Feira", BigDecimal.TEN,
+                LocalDate.of(2026, 12, 5), CONTA_NOVA, CATEGORIA, true, true, "Nova"));
+        assertThat(comValores.lancamento().isPago()).isTrue();
+        assertThat(comValores.lancamento().getObservacao()).isEqualTo("Nova");
+
+        var limpa = servico.editar(USUARIO, LANCAMENTO, new EdicaoDeLancamento("Feira", BigDecimal.TEN,
+                LocalDate.of(2026, 12, 5), CONTA_NOVA, CATEGORIA, null, true, null));
+        assertThat(limpa.lancamento().getObservacao()).isNull();
+    }
+
+    @Test
+    void ladoDeTransferenciaNaoEhEditadoPorAquiD5() {
+        cenarioValido();
+        var saida = existente();
+        saida.setTipo(TipoLancamento.TRANSFERENCIA_SAIDA);
+        saida.setCategoriaId(null);
+        when(repositorio.buscar(USUARIO, LANCAMENTO)).thenReturn(Optional.of(saida));
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RegraDeNegocioException.class)
+                .hasMessage("Lados de transferência não são editados por aqui.");
+        verify(repositorio, never()).atualizar(any());
+    }
 }
