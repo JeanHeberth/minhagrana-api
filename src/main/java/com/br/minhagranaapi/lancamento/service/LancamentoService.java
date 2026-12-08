@@ -10,6 +10,7 @@ import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
@@ -60,11 +61,16 @@ public class LancamentoService {
                 new Referencia(categoria.getId(), categoria.getNome()));
     }
 
-    public LancamentoDetalhado pagar(String usuarioId, String id) {
+    /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
+    public Lancamento exigirLancamento(String usuarioId, String id) {
+        throw new UnsupportedOperationException("MG-57: a implementar");
+    }
+
+    public LancamentoDetalhado pagar(String usuarioId, String id, LocalDate data) {
         if (!ObjectId.isValid(id)) {
             throw naoEncontrado();
         }
-        var pago = lancamentos.marcarPago(usuarioId, id, relogio.instant().truncatedTo(ChronoUnit.MILLIS));
+        var pago = lancamentos.marcarPago(usuarioId, id, null, relogio.instant().truncatedTo(ChronoUnit.MILLIS));
         if (pago == null) {
             throw naoEncontrado();
         }

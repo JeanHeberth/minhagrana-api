@@ -23,7 +23,7 @@ public class LancamentoRepository {
         throw new UnsupportedOperationException();
     }
 
-    public Lancamento marcarPago(String usuarioId, String id, Instant agora) {
+    public Lancamento marcarPago(String usuarioId, String id, String data, Instant agora) {
         throw new UnsupportedOperationException();
     }
 }
