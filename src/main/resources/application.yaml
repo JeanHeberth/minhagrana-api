@@ -11,7 +11,7 @@ spring:
   mongodb:
     # Replica set rs0 é obrigatório (transações multi-documento, seção 5.2). Fora do docker compose,
     # directConnection evita que o driver procure o host interno "mongo" anunciado pelo replica set.
-    uri: ${MONGODB_URI:mongodb://localhost:27017/minhagrana?directConnection=true}
+    uri: "${MONGO_URI_NUVEM}/minha-granaDB?retryWrites=true&w=majority"
   data:
     mongodb:
       auto-index-creation: false
