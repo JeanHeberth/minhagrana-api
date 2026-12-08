@@ -5,14 +5,22 @@ import com.br.minhagranaapi.conta.service.ContaService;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
+import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
+import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
+import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +31,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class LancamentoService {
+
+    /** Fuso do "mês atual" da API (parâmetro Mes do contrato). */
+    private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
 
     private final LancamentoRepository lancamentos;
     private final ContaService contas;
@@ -90,9 +101,35 @@ public class LancamentoService {
         return detalhar(usuarioId, pago);
     }
 
+    /** Lista do período (padrão: mês atual em São Paulo), com filtros combinados e paginação (HU-11). */
     public PaginaDeLancamentos listar(String usuarioId, FiltroDeLancamentos filtro, Ordenacao ordem, int pagina,
             int tamanho) {
-        throw new UnsupportedOperationException("MG-61: a implementar");
+        var filtros = resolver(filtro);
+        var total = lancamentos.contar(usuarioId, filtros);
+        var itens = lancamentos.listar(usuarioId, filtros, ordem, pagina, tamanho);
+        var nomesDasContas = lancamentos.nomesDasContas(usuarioId,
+                itens.stream().map(Lancamento::getContaId).collect(Collectors.toSet()));
+        var nomesDasCategorias = lancamentos.nomesDasCategorias(usuarioId, itens.stream()
+                .map(Lancamento::getCategoriaId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        var conteudo = itens.stream().map(item -> new LancamentoDetalhado(item,
+                new Referencia(item.getContaId(), nomesDasContas.get(item.getContaId())),
+                item.getCategoriaId() == null ? null
+                        : new Referencia(item.getCategoriaId(), nomesDasCategorias.get(item.getCategoriaId()))))
+                .toList();
+        var paginas = (int) ((total + tamanho - 1) / tamanho);
+        return new PaginaDeLancamentos(conteudo, pagina, tamanho, total, paginas);
+    }
+
+    private PeriodoEFiltros resolver(FiltroDeLancamentos filtro) {
+        var mesAtual = YearMonth.now(relogio.withZone(FUSO));
+        var inicio = filtro.inicio() != null ? filtro.inicio() : mesAtual.atDay(1);
+        var fim = filtro.fim() != null ? filtro.fim() : mesAtual.atEndOfMonth();
+        if (inicio.isAfter(fim)) {
+            throw new CamposInvalidosException(List.of(new CampoInvalido("fim", "não pode ser anterior a inicio")));
+        }
+        var busca = filtro.busca() == null || filtro.busca().isBlank() ? null : filtro.busca().strip();
+        return new PeriodoEFiltros(inicio.toString(), fim.toString(), filtro.contaId(), filtro.categoriaId(),
+                filtro.tipo(), filtro.pago(), busca);
     }
 
     private LancamentoDetalhado detalhar(String usuarioId, Lancamento lancamento) {
