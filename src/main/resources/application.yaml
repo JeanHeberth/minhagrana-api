@@ -20,6 +20,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # E-mail: local e testes vão para o Mailpit (docker compose: SMTP 1025, caixa em http://localhost:8025).
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
 
 minhagrana:
   api:
@@ -33,6 +37,11 @@ minhagrana:
     chave-rsa-privada: ${JWT_CHAVE_RSA_PRIVADA:}
     cookie-seguro: ${AUTH_COOKIE_SEGURO:true}
     origens-permitidas: "${AUTH_ORIGENS_PERMITIDAS:}"
+    recuperacao:
+      # Link enviado no e-mail; o token vai no final (tela T04 do front).
+      link-base: ${AUTH_LINK_REDEFINIR_SENHA:http://localhost:4200/redefinir-senha?token=}
+  mail:
+    remetente: ${MAIL_REMETENTE:nao-responda@minhagrana.dev}
 
 mongock:
   migration-scan-package: com.br.minhagranaapi.shared.migracao
@@ -53,6 +62,10 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # SMTP fora do ar não derruba a API: o pedido de recuperação responde 202 e registra a falha no log.
+    mail:
+      enabled: false
   info:
     env:
       enabled: true
