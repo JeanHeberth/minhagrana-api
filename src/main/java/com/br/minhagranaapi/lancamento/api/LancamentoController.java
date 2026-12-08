@@ -12,10 +12,12 @@ import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,6 +29,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @SecurityRequirement(name = "bearerAuth")
 @ApiResponse(responseCode = "401", description = "Sessão inválida ou expirada.")
 public class LancamentoController {
+
+    private static final String ID = "Id do lançamento (ObjectId). Lançamento de outro usuário responde 404 (RN05).";
 
     private final LancamentoService lancamentos;
     private final ValidadorDeCorpo corpo;
@@ -63,6 +67,32 @@ public class LancamentoController {
         return ResponseEntity.created(local).body(criado);
     }
 
+    /** O dono é conferido antes do corpo, na ordem do contrato: 401, 404, 400, 422. */
+    @PutMapping("/{id}")
+    @Operation(operationId = "editarLancamento", summary = "Editar lançamento",
+            description = "Os saldos das contas envolvidas são recalculados, inclusive na troca de conta. "
+                    + "História: HU-12.")
+    @ApiResponse(responseCode = "200", description = "Lançamento atualizado; saldos recalculados.")
+    @ApiResponse(responseCode = "400", description = "Dados inválidos (RN03, RN14).")
+    @ApiResponse(responseCode = "404", description = "Lançamento, conta ou categoria não existe ou é de outro usuário.")
+    @ApiResponse(responseCode = "422", description = "Categoria de tipo diferente do lançamento (RN09).")
+    public LancamentoResponse editar(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(description = ID) @PathVariable String id, @RequestBody LancamentoUpdateRequest requisicao) {
+        lancamentos.exigirLancamento(jwt.getSubject(), id);
+        corpo.validar(requisicao);
+        return LancamentoResponse.de(lancamentos.editar(jwt.getSubject(), id, requisicao.paraEdicao()));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(operationId = "excluirLancamento", summary = "Excluir lançamento", description = "História: HU-12.")
+    @ApiResponse(responseCode = "204", description = "Lançamento excluído.")
+    @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
+    public ResponseEntity<Void> excluir(@AuthenticationPrincipal Jwt jwt,
+            @Parameter(description = ID) @PathVariable String id) {
+        lancamentos.excluir(jwt.getSubject(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     /** O dono é conferido antes do corpo, na ordem do contrato: 401, 404, 400. */
     @PatchMapping("/{id}/pagar")
     @Operation(operationId = "pagarLancamento", summary = "Marcar como pago",
@@ -71,7 +101,7 @@ public class LancamentoController {
     @ApiResponse(responseCode = "400", description = "Data fora da RN14.")
     @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
     public LancamentoResponse pagar(@AuthenticationPrincipal Jwt jwt,
-            @Parameter(description = "Id do lançamento (ObjectId).") @PathVariable String id,
+            @Parameter(description = ID) @PathVariable String id,
             @RequestBody(required = false) PagarRequest requisicao) {
         lancamentos.exigirLancamento(jwt.getSubject(), id);
         if (requisicao == null) {
