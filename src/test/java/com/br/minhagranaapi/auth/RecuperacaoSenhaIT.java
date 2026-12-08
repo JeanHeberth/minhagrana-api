@@ -15,6 +15,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.bson.Document;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,9 +70,12 @@ class RecuperacaoSenhaIT {
     }
 
     private HttpResponse<String> post(String rota, String corpo) throws Exception {
-        var requisicao = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/api/v1/auth/" + rota))
+        return http.send(montarPost(rota, corpo), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpRequest montarPost(String rota, String corpo) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + porta + "/api/v1/auth/" + rota))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(corpo)).build();
-        return http.send(requisicao, HttpResponse.BodyHandlers.ofString());
     }
 
     private HttpResponse<String> recuperar(String email) throws Exception {
@@ -137,6 +141,35 @@ class RecuperacaoSenhaIT {
         assertThat(reuso.statusCode()).isEqualTo(400);
         assertThat(detalhe(reuso)).isEqualTo("Link inválido ou expirado");
         assertThat(login(NOVA_SENHA).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void senhaAcimaDoLimiteEmUtf8Responde400EPreservaOLink() throws Exception {
+        recuperar(EMAIL);
+        var token = tokenDoUltimoEmail();
+
+        var resposta = redefinir(token, "A1" + "á".repeat(40));
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(detalhe(resposta)).contains("72 bytes em UTF-8");
+        assertThat(redefinir(token, NOVA_SENHA).statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void consumoConcorrenteDoMesmoLinkTemUmSucessoEUm400() throws Exception {
+        recuperar(EMAIL);
+        var token = tokenDoUltimoEmail();
+        var corpo = "{\"token\":\"%s\",\"novaSenha\":\"%s\"}".formatted(token, NOVA_SENHA);
+        var requisicao = montarPost("redefinir-senha", corpo);
+
+        var primeira = http.sendAsync(requisicao, HttpResponse.BodyHandlers.ofString());
+        var segunda = http.sendAsync(requisicao, HttpResponse.BodyHandlers.ofString());
+        CompletableFuture.allOf(primeira, segunda).join();
+
+        assertThat(List.of(primeira.join().statusCode(), segunda.join().statusCode()))
+                .containsExactlyInAnyOrder(204, 400);
+        var rejeitada = primeira.join().statusCode() == 400 ? primeira.join() : segunda.join();
+        assertThat(detalhe(rejeitada)).isEqualTo("Link inválido ou expirado");
     }
 
     @Test

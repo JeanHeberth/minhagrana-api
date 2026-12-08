@@ -3,17 +3,17 @@ package com.br.minhagranaapi.auth.service;
 import com.br.minhagranaapi.auth.domain.TokenRecuperacao;
 import com.br.minhagranaapi.auth.email.CorreioDeRecuperacao;
 import com.br.minhagranaapi.auth.repository.RecuperacaoSenhaRepository;
+import com.br.minhagranaapi.shared.erro.DadosInvalidosException;
 import com.br.minhagranaapi.shared.erro.LinkInvalidoException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
+import com.br.minhagranaapi.shared.seguranca.HashSha256;
+import com.br.minhagranaapi.shared.seguranca.SenhaRn02;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.bson.types.ObjectId;
@@ -22,8 +22,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Recuperação de senha (HU-06, RN15). O pedido nunca revela se o e-mail existe; o token é aleatório,
@@ -40,18 +38,18 @@ public class RecuperacaoSenhaService {
     private final CorreioDeRecuperacao correio;
     private final PasswordEncoder senhas;
     private final Clock relogio;
-    private final TransactionTemplate transacao;
+    private final TransacoesMongo transacoes;
     private final String linkBase;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public RecuperacaoSenhaService(RecuperacaoSenhaRepository repositorio, CorreioDeRecuperacao correio,
-            PasswordEncoder senhas, Clock relogio, PlatformTransactionManager transacoes,
+            PasswordEncoder senhas, Clock relogio, TransacoesMongo transacoes,
             @Value("${minhagrana.auth.recuperacao.link-base}") String linkBase) {
         this.repositorio = repositorio;
         this.correio = correio;
         this.senhas = senhas;
         this.relogio = relogio;
-        this.transacao = new TransactionTemplate(transacoes);
+        this.transacoes = transacoes;
         this.linkBase = linkBase;
     }
 
@@ -65,12 +63,12 @@ public class RecuperacaoSenhaService {
         var token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         var agora = agora();
         var usuarioId = new ObjectId(usuario.getId());
-        repositorio.inserir(new TokenRecuperacao(null, usuarioId, hash(token), agora.plus(VALIDADE), null, agora));
+        repositorio.inserir(new TokenRecuperacao(null, usuarioId, HashSha256.calcular(token), agora.plus(VALIDADE), null, agora));
         try {
             correio.enviarLink(usuario.getEmail(), usuario.getNome(), linkBase + token);
         } catch (RuntimeException falha) {
             // O cliente recebe 202 de qualquer forma; o log não leva e-mail nem token (RNF03).
-            log.error("Falha ao enviar e-mail de recuperação para o usuário {}", usuarioId, falha);
+            log.error("Falha no envio de e-mail de recuperação ({})", falha.getClass().getSimpleName());
         }
     }
 
@@ -78,9 +76,12 @@ public class RecuperacaoSenhaService {
         if (token == null || !FORMATO_DO_TOKEN.matcher(token).matches()) {
             throw new LinkInvalidoException();
         }
-        var tokenHash = hash(token);
+        if (!SenhaRn02.aceitaPeloBCrypt(novaSenha)) {
+            throw new DadosInvalidosException("A nova senha deve ter no máximo 72 bytes em UTF-8.");
+        }
+        var tokenHash = HashSha256.calcular(token);
         var novoHash = senhas.encode(novaSenha);
-        var redefinida = transacao.execute(status -> {
+        var redefinida = transacoes.executar(() -> {
             var agora = agora();
             var consumido = repositorio.consumir(tokenHash, agora);
             if (consumido == null) {
@@ -97,14 +98,5 @@ public class RecuperacaoSenhaService {
 
     private Instant agora() {
         return relogio.instant().truncatedTo(ChronoUnit.MILLIS);
-    }
-
-    private static String hash(String token) {
-        try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 indisponível.", ex);
-        }
     }
 }

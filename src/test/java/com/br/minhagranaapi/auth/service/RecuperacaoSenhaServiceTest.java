@@ -17,6 +17,7 @@ import com.br.minhagranaapi.auth.domain.TokenRecuperacao;
 import com.br.minhagranaapi.auth.email.CorreioDeRecuperacao;
 import com.br.minhagranaapi.auth.repository.RecuperacaoSenhaRepository;
 import com.br.minhagranaapi.shared.erro.LinkInvalidoException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import com.br.minhagranaapi.usuario.domain.Usuario;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -27,11 +28,15 @@ import java.time.ZoneOffset;
 import java.util.HexFormat;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /** HU-06 / RN15: token de uso único, só o hash guardado, 30 minutos de validade, pedido nunca revela o e-mail. */
+@ExtendWith(OutputCaptureExtension.class)
 class RecuperacaoSenhaServiceTest {
 
     private static final Instant AGORA = Instant.parse("2026-12-08T01:00:00.123Z");
@@ -42,7 +47,7 @@ class RecuperacaoSenhaServiceTest {
     private final CorreioDeRecuperacao correio = mock(CorreioDeRecuperacao.class);
     private final BCryptPasswordEncoder codificador = new BCryptPasswordEncoder(4);
     private final RecuperacaoSenhaService servico = new RecuperacaoSenhaService(repositorio, correio, codificador,
-            Clock.fixed(AGORA, ZoneOffset.UTC), mock(PlatformTransactionManager.class), LINK_BASE);
+            Clock.fixed(AGORA, ZoneOffset.UTC), new TransacoesMongo(mock(PlatformTransactionManager.class)), LINK_BASE);
 
     private static Usuario usuario() {
         var usuario = new Usuario();
@@ -102,11 +107,14 @@ class RecuperacaoSenhaServiceTest {
     }
 
     @Test
-    void falhaNoEnvioDoEmailNaoRevelaNadaAoCliente() {
+    void falhaNoEnvioDoEmailNaoRevelaDadosAoClienteNemAoLog(CapturedOutput saida) {
         when(repositorio.buscarUsuario("ana@exemplo.com")).thenReturn(usuario());
-        doThrow(new IllegalStateException("SMTP fora do ar")).when(correio).enviarLink(anyString(), anyString(), anyString());
+        var mensagemSmtp = "SMTP recusou ana@exemplo.com e mencionou um link confidencial";
+        doThrow(new IllegalStateException(mensagemSmtp)).when(correio).enviarLink(anyString(), anyString(), anyString());
 
         assertThatCode(() -> servico.solicitar("ana@exemplo.com")).doesNotThrowAnyException();
+        assertThat(saida).contains("Falha no envio de e-mail de recuperação")
+                .doesNotContain("ana@exemplo.com", "link confidencial");
     }
 
     @Test
