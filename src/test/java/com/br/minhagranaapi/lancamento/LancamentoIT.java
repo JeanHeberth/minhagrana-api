@@ -3,16 +3,14 @@ package com.br.minhagranaapi.lancamento;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import com.br.minhagranaapi.ClienteDaApi;
+import com.br.minhagranaapi.ClienteDaApi.Pessoa;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.UUID;
 import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
@@ -32,12 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(TestcontainersConfiguration.class)
 class LancamentoIT {
 
-    private static final String SENHA = "SenhaDeTeste123";
     private static final String LANCAMENTOS = "/api/v1/lancamentos";
     private static final String CONTAS = "/api/v1/contas";
     private static final String CATEGORIAS = "/api/v1/categorias";
 
-    private final HttpClient http = HttpClient.newHttpClient();
     private final JsonMapper json = new JsonMapper();
 
     @LocalServerPort
@@ -417,33 +413,11 @@ class LancamentoIT {
     }
 
     private Pessoa cadastrarEEntrar() throws Exception {
-        var email = UUID.randomUUID() + "@example.invalid";
-        var cadastro = requisicao("POST", "/api/v1/auth/cadastro", null, """
-                {"nome":"Pessoa de Teste","email":"%s","senha":"%s"}
-                """.formatted(email, SENHA));
-        assertThat(cadastro.statusCode()).isEqualTo(201);
-        var id = new ObjectId(json.readTree(cadastro.body()).path("id").asString());
-        var login = requisicao("POST", "/api/v1/auth/login", null, """
-                {"email":"%s","senha":"%s"}
-                """.formatted(email, SENHA));
-        assertThat(login.statusCode()).isEqualTo(200);
-        return new Pessoa(id, json.readTree(login.body()).path("accessToken").asString());
+        return new ClienteDaApi(porta).cadastrarEEntrar();
     }
 
     private HttpResponse<String> requisicao(String metodo, String caminho, String token, String corpo)
             throws Exception {
-        var construtor = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + caminho))
-                .method(metodo, corpo == null ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(corpo));
-        if (corpo != null) {
-            construtor.header("Content-Type", "application/json");
-        }
-        if (token != null) {
-            construtor.header("Authorization", "Bearer " + token);
-        }
-        return http.send(construtor.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private record Pessoa(ObjectId id, String access) {
+        return new ClienteDaApi(porta).requisicao(metodo, caminho, token, corpo);
     }
 }
