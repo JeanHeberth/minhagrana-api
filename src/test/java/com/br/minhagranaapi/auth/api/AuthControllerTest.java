@@ -83,6 +83,20 @@ class AuthControllerTest {
                 .andExpect(content().string(not(containsString("$2a$"))));
     }
 
+    /** MG-95: senha vazia (ou curta) violava @Size e @Pattern e o erro saía duplicado. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "Senha12"})
+    void senhaInvalidaGeraUmUnicoErroNoCampoSenha(String senha) throws Exception {
+        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo("Usuário QA", "qa-bugsenha01@minhagrana.test", senha)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.length()").value(1))
+                .andExpect(jsonPath("$.erros[0].campo").value("senha"))
+                .andExpect(jsonPath("$.erros[0].mensagem")
+                        .value("deve ter de 8 a 64 caracteres, com ao menos uma letra e um número"));
+        verify(cadastro, never()).cadastrar(any());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"Senha12", "somenteletras", "1234567890", "Senha123Senha123Senha123Senha123Senha123Senha123Senha123Senha1234"})
     void senhaForaDaRn02Responde400NoCampoSenha(String senha) throws Exception {
