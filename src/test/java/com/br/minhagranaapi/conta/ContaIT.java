@@ -3,15 +3,13 @@ package com.br.minhagranaapi.conta;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import com.br.minhagranaapi.ClienteDaApi;
+import com.br.minhagranaapi.ClienteDaApi.Pessoa;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
@@ -31,13 +29,11 @@ import tools.jackson.databind.json.JsonMapper;
 @Import(TestcontainersConfiguration.class)
 class ContaIT {
 
-    private static final String SENHA = "SenhaDeTeste123";
     private static final String CONTAS = "/api/v1/contas";
     private static final String NUBANK = """
             {"nome":"  Nubank  ","tipo":"CORRENTE","saldoInicial":1500.00,"cor":"#12805C"}
             """;
 
-    private final HttpClient http = HttpClient.newHttpClient();
     private final JsonMapper json = new JsonMapper();
 
     @LocalServerPort
@@ -293,7 +289,7 @@ class ContaIT {
         assertThat(caminhos.path(CONTAS).path("get").path("security").path(0).has("bearerAuth")).isTrue();
     }
 
-    private void campoInvalido(ContaDeTeste pessoa, String metodo, String caminho, String corpo, String campo)
+    private void campoInvalido(Pessoa pessoa, String metodo, String caminho, String corpo, String campo)
             throws Exception {
         var resposta = requisicao(metodo, caminho, pessoa.access(), corpo);
         assertThat(resposta.statusCode()).as(corpo).isEqualTo(400);
@@ -304,7 +300,7 @@ class ContaIT {
         assertThat(campos).as(corpo).contains(campo);
     }
 
-    private String criarConta(ContaDeTeste pessoa, String nome, String saldoInicial) throws Exception {
+    private String criarConta(Pessoa pessoa, String nome, String saldoInicial) throws Exception {
         var resposta = requisicao("POST", CONTAS, pessoa.access(), """
                 {"nome":"%s","tipo":"CORRENTE","saldoInicial":%s}
                 """.formatted(nome, saldoInicial));
@@ -313,7 +309,7 @@ class ContaIT {
     }
 
     /** Grava o lançamento direto no banco, no formato da seção 5.2, até existir a API de lançamentos (MG-57). */
-    private void lancar(ContaDeTeste pessoa, String conta, String tipo, String valor, boolean pago) {
+    private void lancar(Pessoa pessoa, String conta, String tipo, String valor, boolean pago) {
         mongo.insert(new Document("usuarioId", pessoa.id()).append("contaId", new ObjectId(conta))
                 .append("categoriaId", null).append("tipo", tipo).append("descricao", tipo)
                 .append("valor", new Decimal128(new BigDecimal(valor))).append("data", "2026-12-01")
@@ -336,34 +332,12 @@ class ContaIT {
         return ids;
     }
 
-    private ContaDeTeste cadastrarEEntrar() throws Exception {
-        var email = UUID.randomUUID() + "@example.invalid";
-        var cadastro = requisicao("POST", "/api/v1/auth/cadastro", null, """
-                {"nome":"Pessoa de Teste","email":"%s","senha":"%s"}
-                """.formatted(email, SENHA));
-        assertThat(cadastro.statusCode()).isEqualTo(201);
-        var id = new ObjectId(json.readTree(cadastro.body()).path("id").asString());
-        var login = requisicao("POST", "/api/v1/auth/login", null, """
-                {"email":"%s","senha":"%s"}
-                """.formatted(email, SENHA));
-        assertThat(login.statusCode()).isEqualTo(200);
-        return new ContaDeTeste(id, json.readTree(login.body()).path("accessToken").asString());
+    private Pessoa cadastrarEEntrar() throws Exception {
+        return new ClienteDaApi(porta).cadastrarEEntrar();
     }
 
     private HttpResponse<String> requisicao(String metodo, String caminho, String token, String corpo)
             throws Exception {
-        var construtor = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + caminho))
-                .method(metodo, corpo == null ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(corpo));
-        if (corpo != null) {
-            construtor.header("Content-Type", "application/json");
-        }
-        if (token != null) {
-            construtor.header("Authorization", "Bearer " + token);
-        }
-        return http.send(construtor.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private record ContaDeTeste(ObjectId id, String access) {
+        return new ClienteDaApi(porta).requisicao(metodo, caminho, token, corpo);
     }
 }
