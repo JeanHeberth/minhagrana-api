@@ -1,6 +1,6 @@
 # minhagrana-api
 
-Backend do MinhaGrana: Java 25, Spring Boot 4.2, MongoDB 8 (replica set), Mongock e springdoc-openapi.
+Backend do MinhaGrana: Java 21, Spring Boot 4.2, MongoDB 8 (replica set), Mongock e springdoc-openapi.
 
 ## Rodar localmente
 
