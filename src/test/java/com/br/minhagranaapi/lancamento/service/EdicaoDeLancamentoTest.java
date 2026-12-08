@@ -1,0 +1,189 @@
+package com.br.minhagranaapi.lancamento.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.br.minhagranaapi.categoria.domain.Categoria;
+import com.br.minhagranaapi.categoria.domain.TipoCategoria;
+import com.br.minhagranaapi.categoria.service.CategoriaService;
+import com.br.minhagranaapi.conta.domain.Conta;
+import com.br.minhagranaapi.conta.service.ContaService;
+import com.br.minhagranaapi.lancamento.domain.Lancamento;
+import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
+import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
+import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
+import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
+
+/** HU-12 (MG-65): editar e excluir lançamento do usuário; saldo recalculado pela agregação das contas (RN04). */
+class EdicaoDeLancamentoTest {
+
+    private static final Instant AGORA = Instant.parse("2026-12-08T20:00:00.456789Z");
+    private static final Instant AGORA_MS = Instant.parse("2026-12-08T20:00:00.456Z");
+    private static final String USUARIO = "665f1c2a9b1e8a3d4c5b6a01";
+    private static final String LANCAMENTO = "665f1c2a9b1e8a3d4c5b6a71";
+    private static final String CONTA_ANTIGA = "665f1c2a9b1e8a3d4c5b6a10";
+    private static final String CONTA_NOVA = "665f1c2a9b1e8a3d4c5b6a11";
+    private static final String CATEGORIA = "665f1c2a9b1e8a3d4c5b6a20";
+
+    private final LancamentoRepository repositorio = mock(LancamentoRepository.class);
+    private final ContaService contas = mock(ContaService.class);
+    private final CategoriaService categorias = mock(CategoriaService.class);
+    private final LancamentoService servico = new LancamentoService(repositorio, contas, categorias,
+            Clock.fixed(AGORA, ZoneOffset.UTC));
+
+    private static Lancamento existente() {
+        var lancamento = new Lancamento();
+        lancamento.setId(LANCAMENTO);
+        lancamento.setUsuarioId(USUARIO);
+        lancamento.setContaId(CONTA_ANTIGA);
+        lancamento.setCategoriaId(CATEGORIA);
+        lancamento.setTipo(TipoLancamento.DESPESA);
+        lancamento.setDescricao("Mercado");
+        lancamento.setValor(new BigDecimal("100.00"));
+        lancamento.setData("2026-12-01");
+        lancamento.setPago(false);
+        lancamento.setObservacao("Original");
+        lancamento.setCriadoEm(Instant.parse("2026-12-01T10:00:00Z"));
+        return lancamento;
+    }
+
+    private static Conta conta(String id, String nome) {
+        var conta = new Conta();
+        conta.setId(id);
+        conta.setNome(nome);
+        return conta;
+    }
+
+    private static Categoria categoria(TipoCategoria tipo) {
+        var categoria = new Categoria();
+        categoria.setId(CATEGORIA);
+        categoria.setNome("Mercado");
+        categoria.setTipo(tipo);
+        categoria.setAtiva(true);
+        return categoria;
+    }
+
+    private static EdicaoDeLancamento edicao() {
+        return new EdicaoDeLancamento("  Feira  ", new BigDecimal("80.5"), LocalDate.of(2026, 12, 5), CONTA_NOVA, CATEGORIA);
+    }
+
+    private void cenarioValido() {
+        when(repositorio.buscar(USUARIO, LANCAMENTO)).thenReturn(Optional.of(existente()));
+        when(categorias.exigirVisivel(USUARIO, CATEGORIA)).thenReturn(categoria(TipoCategoria.DESPESA));
+        when(contas.exigirConta(USUARIO, CONTA_NOVA)).thenReturn(conta(CONTA_NOVA, "Inter"));
+        when(repositorio.atualizar(any(Lancamento.class))).thenAnswer(chamada -> chamada.getArgument(0));
+    }
+
+    @Test
+    void editaOsCamposObrigatoriosMantendoTipoDonoECriacao() {
+        cenarioValido();
+
+        var editado = servico.editar(USUARIO, LANCAMENTO, edicao());
+
+        var gravado = ArgumentCaptor.forClass(Lancamento.class);
+        verify(repositorio).atualizar(gravado.capture());
+        var lancamento = gravado.getValue();
+        assertThat(lancamento.getId()).isEqualTo(LANCAMENTO);
+        assertThat(lancamento.getUsuarioId()).isEqualTo(USUARIO);
+        assertThat(lancamento.getTipo()).isEqualTo(TipoLancamento.DESPESA);
+        assertThat(lancamento.getDescricao()).isEqualTo("Feira");
+        assertThat(lancamento.getValor()).isEqualTo(new BigDecimal("80.50"));
+        assertThat(lancamento.getData()).isEqualTo("2026-12-05");
+        assertThat(lancamento.getContaId()).isEqualTo(CONTA_NOVA);
+        assertThat(lancamento.getCategoriaId()).isEqualTo(CATEGORIA);
+        assertThat(lancamento.getCriadoEm()).isEqualTo(Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(lancamento.getAtualizadoEm()).isEqualTo(AGORA_MS);
+        assertThat(editado.conta()).isEqualTo(new Referencia(CONTA_NOVA, "Inter"));
+        assertThat(editado.categoria()).isEqualTo(new Referencia(CATEGORIA, "Mercado"));
+    }
+
+    @Test
+    void lancamentoDeOutroUsuarioOuIdInvalidoDa404AntesDeConferirCategoriaEConta() {
+        when(repositorio.buscar(anyString(), anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Lançamento não encontrado.");
+        assertThatThrownBy(() -> servico.editar(USUARIO, "x", edicao())).isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(categorias, never()).exigirVisivel(anyString(), anyString());
+        verify(repositorio, never()).atualizar(any());
+    }
+
+    @Test
+    void contaOuCategoriaDeOutroUsuarioDa404() {
+        cenarioValido();
+        when(contas.exigirConta(USUARIO, CONTA_NOVA)).thenThrow(new RecursoNaoEncontradoException("Conta não encontrada."));
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Conta não encontrada.");
+        verify(repositorio, never()).atualizar(any());
+    }
+
+    @Test
+    void categoriaDeTipoDiferenteDoLancamentoDa422Rn09() {
+        cenarioValido();
+        when(categorias.exigirVisivel(USUARIO, CATEGORIA)).thenReturn(categoria(TipoCategoria.RECEITA));
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RegraDeNegocioException.class)
+                .hasMessage("O tipo da categoria deve ser igual ao do lançamento.");
+        verify(repositorio, never()).atualizar(any());
+    }
+
+    @Test
+    void conferePropriedadeDoLancamentoDaCategoriaEDaContaAntesDasRegras() {
+        cenarioValido();
+
+        servico.editar(USUARIO, LANCAMENTO, edicao());
+
+        InOrder ordem = Mockito.inOrder(repositorio, categorias, contas);
+        ordem.verify(repositorio).buscar(USUARIO, LANCAMENTO);
+        ordem.verify(categorias).exigirVisivel(USUARIO, CATEGORIA);
+        ordem.verify(contas).exigirConta(USUARIO, CONTA_NOVA);
+        ordem.verify(repositorio).atualizar(any());
+    }
+
+    @Test
+    void edicaoQueNaoEncontraMaisOLancamentoDa404() {
+        cenarioValido();
+        when(repositorio.atualizar(any(Lancamento.class))).thenReturn(null);
+
+        assertThatThrownBy(() -> servico.editar(USUARIO, LANCAMENTO, edicao()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void excluiLancamentoDoUsuario() {
+        when(repositorio.remover(USUARIO, LANCAMENTO)).thenReturn(true);
+
+        servico.excluir(USUARIO, LANCAMENTO);
+
+        verify(repositorio).remover(USUARIO, LANCAMENTO);
+    }
+
+    @Test
+    void excluirLancamentoDeOutroUsuarioOuIdInvalidoDa404() {
+        when(repositorio.remover(anyString(), anyString())).thenReturn(false);
+
+        assertThatThrownBy(() -> servico.excluir(USUARIO, LANCAMENTO))
+                .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Lançamento não encontrado.");
+        assertThatThrownBy(() -> servico.excluir(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(repositorio, never()).remover(USUARIO, "x");
+    }
+}

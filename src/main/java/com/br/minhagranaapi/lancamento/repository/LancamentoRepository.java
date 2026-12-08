@@ -43,6 +43,15 @@ public class LancamentoRepository {
         return Optional.ofNullable(mongo.findOne(query(daPessoa(usuarioId, id)), Lancamento.class));
     }
 
+    /** Grava os campos editáveis e devolve o lançamento atualizado, ou null se ele não for mais do usuário. */
+    public Lancamento atualizar(Lancamento lancamento) {
+        throw new UnsupportedOperationException();
+    }
+
+    public boolean remover(String usuarioId, String id) {
+        throw new UnsupportedOperationException();
+    }
+
     /** Marca como pago e, se vier, troca a data. Devolve o lançamento atualizado, ou null se não for do usuário. */
     public Lancamento marcarPago(String usuarioId, String id, String data, Instant agora) {
         var mudanca = new Update().set("pago", true).set("atualizadoEm", agora);
