@@ -44,8 +44,12 @@ dependencies {
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
 
-    // O Tomcat externo fornece o container; fica fora de WEB-INF/lib do WAR.
-    providedRuntime 'org.springframework.boot:spring-boot-starter-tomcat-runtime'
+    // O Tomcat externo já fornece estes jars; ficam fora de WEB-INF/lib do WAR.
+    // Só os artefatos do Tomcat: os módulos do Spring Boot (spring-boot-web-server,
+    // spring-boot-tomcat) precisam estar no WAR, pois o Tomcat externo não os tem.
+    providedRuntime 'org.apache.tomcat.embed:tomcat-embed-core'
+    providedRuntime 'org.apache.tomcat.embed:tomcat-embed-el'
+    providedRuntime 'org.apache.tomcat.embed:tomcat-embed-websocket'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-mongodb-test'
