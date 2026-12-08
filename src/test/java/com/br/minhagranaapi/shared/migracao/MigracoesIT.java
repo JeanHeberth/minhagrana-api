@@ -1,8 +1,10 @@
 package com.br.minhagranaapi.shared.migracao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.br.minhagranaapi.TestcontainersConfiguration;
+import com.mongodb.MongoWriteException;
 import java.util.ArrayList;
 import java.util.List;
 import org.bson.Document;
@@ -73,6 +75,18 @@ class MigracoesIT {
             assertThat(ttl).isNotNull();
             assertThat(ttl.longValue()).isZero();
         }
+    }
+
+    @Test
+    void validaOsTiposDosDocumentosSemImpedirCategoriasGlobais() {
+        for (var colecao : V001CriarIndices.COLECOES) {
+            var opcoes = mongo.getDb().listCollections().filter(new Document("name", colecao)).first()
+                    .get("options", Document.class);
+            assertThat(opcoes.get("validator", Document.class)).containsKey("$jsonSchema");
+        }
+        assertThatThrownBy(() -> mongo.getCollection("contas").insertOne(new Document("usuarioId", "id-em-texto")))
+                .isInstanceOfSatisfying(MongoWriteException.class, erro -> assertThat(erro.getCode()).isEqualTo(121));
+        assertThat(mongo.count(Query.query(Criteria.where("usuarioId").isNull()), "categorias")).isEqualTo(18);
     }
 
     @Test
