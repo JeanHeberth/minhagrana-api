@@ -7,6 +7,7 @@ import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
 import com.br.minhagranaapi.lancamento.domain.Totais;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
@@ -55,9 +56,7 @@ public class LancamentoService {
         if (!categoria.isAtiva()) {
             throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
         }
-        if (!categoria.getTipo().name().equals(dados.tipo().name())) {
-            throw new RegraDeNegocioException("O tipo da categoria deve ser igual ao do lançamento.");
-        }
+        exigirMesmoTipo(categoria.getTipo().name(), dados.tipo());
         if (dados.parcelas() != null) {
             // Decisão P3 do MG-57: o parcelamento (RN11) chega no MG-73, que remove este 422.
             throw new RegraDeNegocioException("Parcelamento ainda não disponível");
@@ -81,12 +80,34 @@ public class LancamentoService {
                 new Referencia(categoria.getId(), categoria.getNome()));
     }
 
+    /**
+     * Edita os campos obrigatórios do lançamento (HU-12). Confere lançamento, categoria e conta do usuário antes das
+     * regras (RNF02). O saldo das contas envolvidas é recalculado pela agregação, inclusive na troca de conta (RN04).
+     */
     public LancamentoDetalhado editar(String usuarioId, String id, EdicaoDeLancamento dados) {
-        throw new UnsupportedOperationException("MG-65: a implementar");
+        var lancamento = exigirLancamento(usuarioId, id);
+        var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
+        var conta = contas.exigirConta(usuarioId, dados.contaId());
+        exigirMesmoTipo(categoria.getTipo().name(), lancamento.getTipo());
+
+        lancamento.setDescricao(dados.descricao().strip());
+        lancamento.setValor(dados.valor().setScale(2, RoundingMode.HALF_EVEN));
+        lancamento.setData(dados.data().toString());
+        lancamento.setContaId(conta.getId());
+        lancamento.setCategoriaId(categoria.getId());
+        lancamento.setAtualizadoEm(relogio.instant().truncatedTo(ChronoUnit.MILLIS));
+        var editado = lancamentos.atualizar(lancamento);
+        if (editado == null) {
+            throw naoEncontrado();
+        }
+        return new LancamentoDetalhado(editado, new Referencia(conta.getId(), conta.getNome()),
+                new Referencia(categoria.getId(), categoria.getNome()));
     }
 
     public void excluir(String usuarioId, String id) {
-        throw new UnsupportedOperationException("MG-65: a implementar");
+        if (!ObjectId.isValid(id) || !lancamentos.remover(usuarioId, id)) {
+            throw naoEncontrado();
+        }
     }
 
     /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
@@ -156,6 +177,13 @@ public class LancamentoService {
             categoria = new Referencia(encontrada.getId(), encontrada.getNome());
         }
         return new LancamentoDetalhado(lancamento, new Referencia(conta.getId(), conta.getNome()), categoria);
+    }
+
+    /** RN09: o tipo da categoria (RECEITA/DESPESA) deve ser igual ao do lançamento. */
+    private static void exigirMesmoTipo(String tipoDaCategoria, TipoLancamento tipoDoLancamento) {
+        if (!tipoDaCategoria.equals(tipoDoLancamento.name())) {
+            throw new RegraDeNegocioException("O tipo da categoria deve ser igual ao do lançamento.");
+        }
     }
 
     private static RecursoNaoEncontradoException naoEncontrado() {

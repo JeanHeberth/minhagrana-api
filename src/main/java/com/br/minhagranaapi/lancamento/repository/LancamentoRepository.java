@@ -45,11 +45,17 @@ public class LancamentoRepository {
 
     /** Grava os campos editáveis e devolve o lançamento atualizado, ou null se ele não for mais do usuário. */
     public Lancamento atualizar(Lancamento lancamento) {
-        throw new UnsupportedOperationException();
+        var mudanca = new Update().set("descricao", lancamento.getDescricao())
+                .set("valor", new Decimal128(lancamento.getValor())).set("data", lancamento.getData())
+                .set("contaId", new ObjectId(lancamento.getContaId()))
+                .set("categoriaId", new ObjectId(lancamento.getCategoriaId()))
+                .set("atualizadoEm", lancamento.getAtualizadoEm());
+        return mongo.findAndModify(query(daPessoa(lancamento.getUsuarioId(), lancamento.getId())), mudanca,
+                FindAndModifyOptions.options().returnNew(true), Lancamento.class);
     }
 
     public boolean remover(String usuarioId, String id) {
-        throw new UnsupportedOperationException();
+        return mongo.remove(query(daPessoa(usuarioId, id)), Lancamento.class).getDeletedCount() == 1;
     }
 
     /** Marca como pago e, se vier, troca a data. Devolve o lançamento atualizado, ou null se não for do usuário. */
