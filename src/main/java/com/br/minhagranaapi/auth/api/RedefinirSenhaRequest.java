@@ -13,10 +13,9 @@ public record RedefinirSenhaRequest(
         @Size(max = 128, message = "deve ter no máximo 128 caracteres")
         String token,
 
-        @Schema(example = "NovaSenha123", format = "password",
+        @Schema(example = "NovaSenha123", format = "password", minLength = 8, maxLength = 64,
                 description = "De 8 a 64 caracteres, com ao menos uma letra e um número (RN02).")
         @NotNull(message = "é obrigatório")
-        @Size(min = 8, max = 64, message = CadastroRequest.SenhaRn02.MENSAGEM)
         @Pattern(regexp = CadastroRequest.SenhaRn02.REGEX, message = CadastroRequest.SenhaRn02.MENSAGEM)
         String novaSenha) {
 
