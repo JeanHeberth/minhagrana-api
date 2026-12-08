@@ -37,6 +37,7 @@ dependencies {
     implementation("io.mongock:mongock-springboot-v3:$mongockVersion")
     implementation("io.mongock:mongodb-springdata-v4-driver:$mongockVersion")
     implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
+    implementation("org.springframework.boot:spring-boot-starter-mail")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
