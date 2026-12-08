@@ -9,12 +9,16 @@ import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import org.bson.Document;
+import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,6 +33,9 @@ class EdicaoDeLancamentoIT {
 
     @LocalServerPort
     private int porta;
+
+    @Autowired
+    private MongoTemplate mongo;
 
     private ClienteDaApi api() {
         return new ClienteDaApi(porta);
@@ -178,6 +185,158 @@ class EdicaoDeLancamentoIT {
     }
 
     @Test
+    @DisplayName("MG-65 / TS-006 GET do lançamento responde 200; de outro usuário ou inexistente 404 (D1)")
+    void detalharLancamento() throws Exception {
+        var dona = cenario();
+        var intrusa = cenario();
+
+        var resposta = api().requisicao("GET", LANCAMENTOS + "/" + dona.lancamento(), dona.pessoa().access(), null);
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        var detalhe = json.readTree(resposta.body());
+        assertThat(detalhe.path("id").asString()).isEqualTo(dona.lancamento());
+        assertThat(detalhe.path("tipo").asString()).isEqualTo("DESPESA");
+        assertThat(detalhe.path("descricao").asString()).isEqualTo("Mercado");
+        assertThat(detalhe.path("valor").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(detalhe.path("data").asString()).isEqualTo("2026-12-01");
+        assertThat(detalhe.path("pago").asBoolean()).isTrue();
+        assertThat(detalhe.path("conta").path("nome").asString()).isEqualTo("Nubank");
+        assertThat(detalhe.path("categoria").path("nome").asString()).isEqualTo("Mercado");
+        assertThat(detalhe.has("usuarioId")).isFalse();
+
+        for (var id : List.of(dona.lancamento(), new ObjectId().toHexString(), "nao-e-um-id")) {
+            var outra = api().requisicao("GET", LANCAMENTOS + "/" + id, intrusa.pessoa().access(), null);
+            assertThat(outra.statusCode()).as(id).isEqualTo(404);
+        }
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-007 lado de transferência não é editado pelo PUT: 422 e nada muda (D5)")
+    void ladoDeTransferenciaResponde422() throws Exception {
+        var c = cenario();
+        var saida = new ObjectId();
+        mongo.insert(new Document("_id", saida).append("usuarioId", c.pessoa().id())
+                .append("contaId", new ObjectId(c.nubank())).append("categoriaId", null)
+                .append("tipo", "TRANSFERENCIA_SAIDA").append("descricao", "Transferência")
+                .append("valor", new Decimal128(new BigDecimal("50.00"))).append("data", "2026-12-02")
+                .append("pago", true).append("transferenciaId", new ObjectId()), "lancamentos");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("850.00");
+
+        var resposta = api().requisicao("PUT", LANCAMENTOS + "/" + saida.toHexString(), c.pessoa().access(),
+                corpo("1", "2026-12-02", c.nubank(), c.mercado()));
+
+        assertThat(resposta.statusCode()).isEqualTo(422);
+        assertThat(json.readTree(resposta.body()).path("detail").asString())
+                .isEqualTo("Lados de transferência não são editados por aqui.");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("850.00");
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-008 escopo válido num lançamento sem parcelas exclui só ele; fora do enum 400 (D6)")
+    void escopoDaExclusao() throws Exception {
+        var c = cenario();
+        var outro = json.readTree(api().requisicao("POST", LANCAMENTOS, c.pessoa().access(), """
+                {"tipo":"DESPESA","descricao":"Outro","valor":10,"data":"2026-12-02","contaId":"%s","categoriaId":"%s"}
+                """.formatted(c.nubank(), c.mercado())).body()).path("id").asString();
+
+        var invalido = api().requisicao("DELETE", LANCAMENTOS + "/" + c.lancamento() + "?escopo=QUALQUER",
+                c.pessoa().access(), null);
+        assertThat(invalido.statusCode()).isEqualTo(400);
+        assertThat(erros(invalido)).contains("escopo");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("890.00");
+
+        assertThat(api().requisicao("DELETE", LANCAMENTOS + "/" + c.lancamento() + "?escopo=FUTURAS", c.pessoa().access(),
+                null).statusCode()).isEqualTo(204);
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("990.00");
+        assertThat(api().requisicao("DELETE", LANCAMENTOS + "/" + outro + "?escopo=TODAS", c.pessoa().access(), null)
+                .statusCode()).isEqualTo(204);
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-009 mover para conta arquivada 422; editar na mesma conta arquivada 200 (D2)")
+    void contaArquivadaNaEdicao() throws Exception {
+        var c = cenario();
+        arquivar(c.pessoa(), c.inter());
+
+        var mover = editar(c, corpo("100", "2026-12-01", c.inter(), c.mercado()));
+        assertThat(mover.statusCode()).isEqualTo(422);
+        assertThat(json.readTree(mover.body()).path("detail").asString())
+                .isEqualTo("A conta está arquivada e não aceita lançamentos.");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("900.00");
+        assertThat(saldo(c.pessoa(), c.inter())).isEqualByComparingTo("1000.00");
+
+        arquivar(c.pessoa(), c.nubank());
+        var mesmaConta = editar(c, corpo("40", "2026-12-01", c.nubank(), c.mercado()));
+        assertThat(mesmaConta.statusCode()).isEqualTo(200);
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("960.00");
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-010 trocar para categoria desativada 422; manter a já desativada 200 (D3)")
+    void categoriaDesativadaNaEdicao() throws Exception {
+        var c = cenario();
+        var pets = json.readTree(api().requisicao("POST", "/api/v1/categorias", c.pessoa().access(),
+                "{\"nome\":\"Pets\",\"tipo\":\"DESPESA\"}").body()).path("id").asString();
+        desativar(c.pessoa(), pets);
+
+        var trocar = editar(c, corpo("100", "2026-12-01", c.nubank(), pets));
+        assertThat(trocar.statusCode()).isEqualTo(422);
+        assertThat(json.readTree(trocar.body()).path("detail").asString())
+                .isEqualTo("A categoria está desativada e não aceita lançamentos.");
+
+        ativar(c.pessoa(), pets);
+        assertThat(editar(c, corpo("100", "2026-12-01", c.nubank(), pets)).statusCode()).isEqualTo(200);
+        desativar(c.pessoa(), pets);
+        var manter = editar(c, corpo("70", "2026-12-01", c.nubank(), pets));
+        assertThat(manter.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(manter.body()).path("categoria").path("id").asString()).isEqualTo(pets);
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-011 pago e observacao ausentes mantêm o valor; observacao null limpa (D4)")
+    void pagoEObservacaoNaEdicao() throws Exception {
+        var c = cenario();
+        var pendente = json.readTree(api().requisicao("POST", LANCAMENTOS, c.pessoa().access(), """
+                {"tipo":"DESPESA","descricao":"Luz","valor":80,"data":"2026-12-03","contaId":"%s","categoriaId":"%s",
+                 "pago":false,"observacao":"x"}
+                """.formatted(c.nubank(), c.mercado())).body()).path("id").asString();
+        var caminho = LANCAMENTOS + "/" + pendente;
+
+        var semCampos = json.readTree(api().requisicao("PUT", caminho, c.pessoa().access(),
+                corpo("90", "2026-12-03", c.nubank(), c.mercado())).body());
+        assertThat(semCampos.path("pago").asBoolean()).isFalse();
+        assertThat(semCampos.path("observacao").asString()).isEqualTo("x");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("900.00");
+
+        var limpa = api().requisicao("PUT", caminho, c.pessoa().access(), """
+                {"descricao":"Luz","valor":90,"data":"2026-12-03","contaId":"%s","categoriaId":"%s","observacao":null}
+                """.formatted(c.nubank(), c.mercado()));
+        assertThat(limpa.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(limpa.body()).path("observacao").isNull()).isTrue();
+        assertThat(json.readTree(limpa.body()).path("pago").asBoolean()).isFalse();
+
+        var paga = json.readTree(api().requisicao("PUT", caminho, c.pessoa().access(), """
+                {"descricao":"Luz","valor":90,"data":"2026-12-03","contaId":"%s","categoriaId":"%s","pago":true,
+                 "observacao":"paga"}
+                """.formatted(c.nubank(), c.mercado())).body());
+        assertThat(paga.path("pago").asBoolean()).isTrue();
+        assertThat(paga.path("observacao").asString()).isEqualTo("paga");
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("810.00");
+
+        var longa = api().requisicao("PUT", caminho, c.pessoa().access(), """
+                {"descricao":"Luz","valor":90,"data":"2026-12-03","contaId":"%s","categoriaId":"%s","observacao":"%s"}
+                """.formatted(c.nubank(), c.mercado(), "o".repeat(501)));
+        assertThat(longa.statusCode()).isEqualTo(400);
+        assertThat(erros(longa)).contains("observacao");
+
+        var esquema = json.readTree(api().requisicao("GET", "/v3/api-docs", null, null).body())
+                .path("components").path("schemas").path("LancamentoUpdateRequest").path("properties");
+        assertThat(esquema.path("pago").path("description").asString()).contains("Ausente mantém o valor atual");
+        assertThat(esquema.path("observacao").path("description").asString()).contains("null limpa o campo");
+    }
+
+    @Test
     @DisplayName("MG-65 sem token ou com token inválido responde 401")
     void exigeBearer() throws Exception {
         var id = new ObjectId().toHexString();
@@ -188,13 +347,29 @@ class EdicaoDeLancamentoIT {
     }
 
     @Test
-    @DisplayName("MG-65 Swagger publica editarLancamento e excluirLancamento")
+    @DisplayName("MG-65 Swagger publica detalharLancamento, editarLancamento e excluirLancamento")
     void swaggerPublicaOperacoes() throws Exception {
         var caminho = json.readTree(api().requisicao("GET", "/v3/api-docs", null, null).body())
                 .path("paths").path(LANCAMENTOS + "/{id}");
 
         assertThat(caminho.path("put").path("operationId").asString()).isEqualTo("editarLancamento");
         assertThat(caminho.path("delete").path("operationId").asString()).isEqualTo("excluirLancamento");
+        assertThat(caminho.path("get").path("operationId").asString()).isEqualTo("detalharLancamento");
+    }
+
+    private void arquivar(Pessoa pessoa, String conta) throws Exception {
+        assertThat(api().requisicao("PATCH", "/api/v1/contas/" + conta + "/arquivar", pessoa.access(), null).statusCode())
+                .isEqualTo(204);
+    }
+
+    private void desativar(Pessoa pessoa, String categoria) throws Exception {
+        assertThat(api().requisicao("PATCH", "/api/v1/categorias/" + categoria + "/desativar", pessoa.access(), null)
+                .statusCode()).isEqualTo(204);
+    }
+
+    private void ativar(Pessoa pessoa, String categoria) throws Exception {
+        assertThat(api().requisicao("PATCH", "/api/v1/categorias/" + categoria + "/ativar", pessoa.access(), null)
+                .statusCode()).isEqualTo(204);
     }
 
     private HttpResponse<String> editar(Cenario c, String corpo) throws Exception {
