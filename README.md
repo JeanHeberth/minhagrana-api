@@ -41,6 +41,22 @@ separadas por vírgula. O navegador precisa incluir credenciais nas requisiçõe
 enviar o cookie `refreshToken`. O cookie usa `HttpOnly`, `SameSite=Strict` e exige HTTPS por
 padrão. Use `AUTH_COOKIE_SEGURO=false` apenas para desenvolvimento local em HTTP.
 
+## Homologação (decisão D4)
+
+A decisão D4 do [documento do projeto](docs/MinhaGrana-documento-do-projeto.pdf) mantém o acesso
+via Tailscale. O Tomcat publica a aplicação com o context path `/minhagrana-api`.
+
+| Uso | URL |
+|---|---|
+| Base das rotas de negócio para clientes OpenAPI | http://100.83.72.100:9999/minhagrana-api/api/v1 |
+| Swagger UI | http://100.83.72.100:9999/minhagrana-api/swagger-ui/index.html |
+| Contrato gerado pelo Springdoc | http://100.83.72.100:9999/minhagrana-api/v3/api-docs |
+| Health check | http://100.83.72.100:9999/minhagrana-api/actuator/health |
+
+O contrato de referência inclui `/api/v1` em `servers`. O contrato gerado inclui esse prefixo
+em `paths`. Para os testes caixa-preta, use `API_BASE_URL=http://100.83.72.100:9999/minhagrana-api`.
+Os objetos de API acrescentam `/api/v1` às rotas de negócio.
+
 ## Testes
 
 ```bash
