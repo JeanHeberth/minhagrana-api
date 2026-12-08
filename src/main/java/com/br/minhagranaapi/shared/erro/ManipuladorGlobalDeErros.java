@@ -3,6 +3,7 @@ package com.br.minhagranaapi.shared.erro;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,6 +19,7 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.databind.exc.MismatchedInputException;
 
 /**
  * Converte toda exceção em Problem Details (RFC 9457) com os tipos do contrato.
@@ -36,6 +38,14 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(ex.tipo().status())
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(ex.segundosRestantes()))
                 .body(tratarErroDeNegocio(ex, request));
+    }
+
+    @ExceptionHandler(CamposInvalidosException.class)
+    ProblemDetail tratarCamposInvalidos(CamposInvalidosException ex, HttpServletRequest request) {
+        var problema = tratarErroDeNegocio(ex, request);
+        problema.setProperty("erros", ex.erros().stream()
+                .map(erro -> new CampoErro(erro.campo(), erro.mensagem())).toList());
+        return problema;
     }
 
     @ExceptionHandler(MinhaGranaException.class)
@@ -64,7 +74,13 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        var problema = problema(TipoDeErro.DADOS_INVALIDOS, "O corpo da requisição não é um JSON válido.");
+        var campo = campoComTipoErrado(ex);
+        if (campo.isEmpty()) {
+            var problema = problema(TipoDeErro.DADOS_INVALIDOS, "O corpo da requisição não é um JSON válido.");
+            return handleExceptionInternal(ex, problema, headers, status, request);
+        }
+        var problema = problema(TipoDeErro.DADOS_INVALIDOS, "Um ou mais campos estão inválidos.");
+        problema.setProperty("erros", List.of(new CampoErro(campo, "tem tipo ou valor inválido")));
         return handleExceptionInternal(ex, problema, headers, status, request);
     }
 
@@ -83,6 +99,18 @@ public class ManipuladorGlobalDeErros extends ResponseEntityExceptionHandler {
             comInstancia(problema, servlet.getRequest().getRequestURI());
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    /** JSON bem formado com valor de tipo errado (texto em número, enum desconhecido): devolve o caminho do campo. */
+    private static String campoComTipoErrado(HttpMessageNotReadableException ex) {
+        for (Throwable causa = ex.getCause(); causa != null; causa = causa.getCause()) {
+            if (causa instanceof MismatchedInputException incompativel) {
+                return incompativel.getPath().stream()
+                        .map(ref -> ref.getPropertyName() != null ? ref.getPropertyName() : "[" + ref.getIndex() + "]")
+                        .collect(Collectors.joining("."));
+            }
+        }
+        return "";
     }
 
     private static ProblemDetail comInstancia(ProblemDetail problema, String caminho) {
