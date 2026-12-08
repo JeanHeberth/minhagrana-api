@@ -19,7 +19,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** HU-12 Editar e excluir lançamento (MG-65). Os nomes citam os cenários do card de teste MG-66. */
@@ -377,11 +376,7 @@ class EdicaoDeLancamentoIT {
     }
 
     private List<String> erros(HttpResponse<String> resposta) throws Exception {
-        var problema = json.readTree(resposta.body());
-        assertThat(problema.path("type").asString()).isEqualTo("https://minhagrana.dev/erros/dados-inválidos");
-        var campos = new ArrayList<String>();
-        problema.path("erros").forEach(erro -> campos.add(erro.path("campo").asString()));
-        return campos;
+        return api().camposComErro(resposta);
     }
 
     private BigDecimal saldo(Pessoa pessoa, String conta) throws Exception {
@@ -391,20 +386,10 @@ class EdicaoDeLancamentoIT {
     }
 
     private String conta(Pessoa pessoa, String nome) throws Exception {
-        var resposta = api().requisicao("POST", "/api/v1/contas", pessoa.access(), """
-                {"nome":"%s","tipo":"CORRENTE","saldoInicial":1000}
-                """.formatted(nome));
-        assertThat(resposta.statusCode()).isEqualTo(201);
-        return json.readTree(resposta.body()).path("id").asString();
+        return api().criarConta(pessoa, nome, "1000");
     }
 
     private String categoria(Pessoa pessoa, String tipo, String nome) throws Exception {
-        var resposta = api().requisicao("GET", "/api/v1/categorias?tipo=" + tipo, pessoa.access(), null);
-        for (JsonNode categoria : json.readTree(resposta.body())) {
-            if (categoria.path("nome").asString().equals(nome)) {
-                return categoria.path("id").asString();
-            }
-        }
-        throw new AssertionError("Categoria padrão " + nome + " não encontrada");
+        return api().categoriaPadrao(pessoa, tipo, nome);
     }
 }
