@@ -49,6 +49,7 @@ public class LancamentoRepository {
                 .set("valor", new Decimal128(lancamento.getValor())).set("data", lancamento.getData())
                 .set("contaId", new ObjectId(lancamento.getContaId()))
                 .set("categoriaId", new ObjectId(lancamento.getCategoriaId()))
+                .set("pago", lancamento.isPago()).set("observacao", lancamento.getObservacao())
                 .set("atualizadoEm", lancamento.getAtualizadoEm());
         return mongo.findAndModify(query(daPessoa(lancamento.getUsuarioId(), lancamento.getId())), mudanca,
                 FindAndModifyOptions.options().returnNew(true), Lancamento.class);

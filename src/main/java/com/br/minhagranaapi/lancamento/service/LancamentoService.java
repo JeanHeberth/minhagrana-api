@@ -53,9 +53,7 @@ public class LancamentoService {
     public LancamentoDetalhado criar(String usuarioId, NovoLancamento dados) {
         var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
         var conta = contas.exigirContaQueAceitaLancamentos(usuarioId, dados.contaId());
-        if (!categoria.isAtiva()) {
-            throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
-        }
+        exigirAtiva(categoria.isAtiva());
         exigirMesmoTipo(categoria.getTipo().name(), dados.tipo());
         if (dados.parcelas() != null) {
             // Decisão P3 do MG-57: o parcelamento (RN11) chega no MG-73, que remove este 422.
@@ -88,6 +86,17 @@ public class LancamentoService {
         var lancamento = exigirLancamento(usuarioId, id);
         var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
         var conta = contas.exigirConta(usuarioId, dados.contaId());
+        if (lancamento.getTipo() == TipoLancamento.TRANSFERENCIA_SAIDA
+                || lancamento.getTipo() == TipoLancamento.TRANSFERENCIA_ENTRADA) {
+            throw new RegraDeNegocioException("Lados de transferência não são editados por aqui.");
+        }
+        // Decisões D2 e D3 do MG-65: só a troca para conta arquivada ou categoria desativada é barrada.
+        if (!conta.getId().equals(lancamento.getContaId()) && conta.isArquivada()) {
+            throw new RegraDeNegocioException("A conta está arquivada e não aceita lançamentos.");
+        }
+        if (!categoria.getId().equals(lancamento.getCategoriaId())) {
+            exigirAtiva(categoria.isAtiva());
+        }
         exigirMesmoTipo(categoria.getTipo().name(), lancamento.getTipo());
 
         lancamento.setDescricao(dados.descricao().strip());
@@ -95,6 +104,12 @@ public class LancamentoService {
         lancamento.setData(dados.data().toString());
         lancamento.setContaId(conta.getId());
         lancamento.setCategoriaId(categoria.getId());
+        if (dados.pago() != null) {
+            lancamento.setPago(dados.pago());
+        }
+        if (dados.observacaoInformada()) {
+            lancamento.setObservacao(dados.observacao());
+        }
         lancamento.setAtualizadoEm(relogio.instant().truncatedTo(ChronoUnit.MILLIS));
         var editado = lancamentos.atualizar(lancamento);
         if (editado == null) {
@@ -111,7 +126,7 @@ public class LancamentoService {
     }
 
     public LancamentoDetalhado detalharLancamento(String usuarioId, String id) {
-        throw new UnsupportedOperationException("MG-65: a implementar");
+        return detalhar(usuarioId, exigirLancamento(usuarioId, id));
     }
 
     /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
@@ -181,6 +196,13 @@ public class LancamentoService {
             categoria = new Referencia(encontrada.getId(), encontrada.getNome());
         }
         return new LancamentoDetalhado(lancamento, new Referencia(conta.getId(), conta.getNome()), categoria);
+    }
+
+    /** Categoria desativada não recebe lançamentos (decisão P2 do MG-57 e D3 do MG-65). */
+    private static void exigirAtiva(boolean ativa) {
+        if (!ativa) {
+            throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
+        }
     }
 
     /** RN09: o tipo da categoria (RECEITA/DESPESA) deve ser igual ao do lançamento. */
