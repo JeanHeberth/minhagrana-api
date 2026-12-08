@@ -61,6 +61,19 @@ class ManipuladorGlobalDeErrosTest {
     }
 
     @Test
+    void valorDeTipoErradoResponde400IndicandoOCampo() throws Exception {
+        mvc.perform(post("/api/v1/teste-erros/validacao")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"descricao\":\"ok\",\"valor\":\"dez\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("https://minhagrana.dev/erros/dados-inválidos"))
+                .andExpect(jsonPath("$.detail").value("Um ou mais campos estão inválidos."))
+                .andExpect(jsonPath("$.erros[0].campo").value("valor"))
+                .andExpect(jsonPath("$.erros[0].mensagem").value("tem tipo ou valor inválido"));
+    }
+
+    @Test
     void recursoNaoEncontradoResponde404() throws Exception {
         mvc.perform(get("/api/v1/teste-erros/nao-encontrado"))
                 .andExpect(status().isNotFound())
