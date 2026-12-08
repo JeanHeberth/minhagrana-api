@@ -243,4 +243,16 @@ class CategoriaServiceTest {
 
         assertThatThrownBy(() -> servico.desativar(USUARIO, CATEGORIA)).isInstanceOf(RecursoNaoEncontradoException.class);
     }
+
+    @Test
+    void exigirVisivelDevolvePadraoOuPersonalizadaE404ParaOutroUsuarioOuIdInvalido() {
+        var padrao = categoria(null, TipoCategoria.DESPESA);
+        visivel(padrao);
+        assertThat(servico.exigirVisivel(USUARIO, CATEGORIA)).isSameAs(padrao);
+
+        when(repositorio.buscarVisivel(USUARIO, "665f1c2a9b1e8a3d4c5b6a99")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> servico.exigirVisivel(USUARIO, "665f1c2a9b1e8a3d4c5b6a99"))
+                .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Categoria não encontrada.");
+        assertThatThrownBy(() -> servico.exigirVisivel(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
+    }
 }
