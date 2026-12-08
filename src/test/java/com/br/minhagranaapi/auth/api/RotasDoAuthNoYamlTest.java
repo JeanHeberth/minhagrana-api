@@ -13,6 +13,7 @@ import com.br.minhagranaapi.shared.erro.ManipuladorGlobalDeErros;
 import com.br.minhagranaapi.usuario.domain.Usuario;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -21,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** O caminho do controller e o prefixo da API vêm do application.yaml (minhagrana.api.*), não do código. */
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(controllers = AuthController.class)
 @Import({ManipuladorGlobalDeErros.class, WebConfig.class})
 @TestPropertySource(properties = {

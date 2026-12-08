@@ -32,7 +32,7 @@ class LinkDoSwaggerNoLogTest {
     void escreveOLinkDoSwaggerNaPortaDaApi(CapturedOutput saida) {
         new LinkDoSwaggerNoLog(new MockEnvironment()).onApplicationEvent(servidorNaPorta(8089, null));
 
-        assertThat(saida).contains("Link do Swagger UI: http://localhost:8089/swagger-ui/index.html");
+        assertThat(saida).contains("Swagger UI: http://localhost:8089/swagger-ui/index.html");
     }
 
     @Test

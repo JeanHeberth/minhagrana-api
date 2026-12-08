@@ -29,6 +29,10 @@ minhagrana:
     rotas:
       auth: /auth
       usuarios: /usuarios
+  auth:
+    chave-rsa-privada: ${JWT_CHAVE_RSA_PRIVADA:}
+    cookie-seguro: ${AUTH_COOKIE_SEGURO:true}
+    origens-permitidas: "${AUTH_ORIGENS_PERMITIDAS:}"
 
 mongock:
   migration-scan-package: com.br.minhagranaapi.shared.migracao
