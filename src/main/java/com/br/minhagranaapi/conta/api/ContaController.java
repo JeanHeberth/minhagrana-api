@@ -1,8 +1,7 @@
 package com.br.minhagranaapi.conta.api;
 
 import com.br.minhagranaapi.conta.service.ContaService;
-import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
-import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
+import com.br.minhagranaapi.shared.web.ValidadorDeCorpo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,8 +9,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.Validator;
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,11 +35,11 @@ public class ContaController {
     private static final String ID = "Id da conta (ObjectId). Conta de outro usuário responde 404 (RN05).";
 
     private final ContaService contas;
-    private final Validator validador;
+    private final ValidadorDeCorpo corpo;
 
-    public ContaController(ContaService contas, Validator validador) {
+    public ContaController(ContaService contas, ValidadorDeCorpo corpo) {
         this.contas = contas;
-        this.validador = validador;
+        this.corpo = corpo;
     }
 
     @GetMapping
@@ -83,7 +80,7 @@ public class ContaController {
     public ContaResponse editar(@AuthenticationPrincipal Jwt jwt, @Parameter(description = ID) @PathVariable String id,
             @RequestBody @Schema(implementation = ContaRequest.class) ContaRequest requisicao) {
         contas.detalhar(jwt.getSubject(), id);
-        validar(requisicao);
+        corpo.validar(requisicao);
         return ContaResponse.de(contas.editar(jwt.getSubject(), id, requisicao.paraDados()));
     }
 
@@ -117,15 +114,5 @@ public class ContaController {
             @Parameter(description = ID) @PathVariable String id) {
         contas.desarquivar(jwt.getSubject(), id);
         return ResponseEntity.noContent().build();
-    }
-
-    private void validar(ContaRequest requisicao) {
-        var erros = validador.validate(requisicao).stream()
-                .map(violacao -> new CampoInvalido(violacao.getPropertyPath().toString(), violacao.getMessage()))
-                .sorted(Comparator.comparing(CampoInvalido::campo))
-                .toList();
-        if (!erros.isEmpty()) {
-            throw new CamposInvalidosException(erros);
-        }
     }
 }

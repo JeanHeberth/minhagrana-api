@@ -2,16 +2,13 @@ package com.br.minhagranaapi.categoria.api;
 
 import com.br.minhagranaapi.categoria.domain.TipoCategoria;
 import com.br.minhagranaapi.categoria.service.CategoriaService;
-import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
-import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
+import com.br.minhagranaapi.shared.web.ValidadorDeCorpo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.Validator;
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,11 +37,11 @@ public class CategoriaController {
     private static final String NAO_ENCONTRADA = "Categoria não existe ou é de outro usuário (RN05).";
 
     private final CategoriaService categorias;
-    private final Validator validador;
+    private final ValidadorDeCorpo corpo;
 
-    public CategoriaController(CategoriaService categorias, Validator validador) {
+    public CategoriaController(CategoriaService categorias, ValidadorDeCorpo corpo) {
         this.categorias = categorias;
-        this.validador = validador;
+        this.corpo = corpo;
     }
 
     @GetMapping
@@ -82,7 +79,7 @@ public class CategoriaController {
     public CategoriaResponse editar(@AuthenticationPrincipal Jwt jwt, @Parameter(description = ID) @PathVariable String id,
             @RequestBody CategoriaRequest requisicao) {
         categorias.exigirPersonalizada(jwt.getSubject(), id);
-        validar(requisicao);
+        corpo.validar(requisicao);
         return CategoriaResponse.de(categorias.editar(jwt.getSubject(), id, requisicao.paraDados()));
     }
 
@@ -119,15 +116,5 @@ public class CategoriaController {
             @Parameter(description = ID) @PathVariable String id) {
         categorias.ativar(jwt.getSubject(), id);
         return ResponseEntity.noContent().build();
-    }
-
-    private void validar(CategoriaRequest requisicao) {
-        var erros = validador.validate(requisicao).stream()
-                .map(violacao -> new CampoInvalido(violacao.getPropertyPath().toString(), violacao.getMessage()))
-                .sorted(Comparator.comparing(CampoInvalido::campo))
-                .toList();
-        if (!erros.isEmpty()) {
-            throw new CamposInvalidosException(erros);
-        }
     }
 }
