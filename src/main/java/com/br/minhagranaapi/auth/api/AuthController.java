@@ -1,6 +1,7 @@
 package com.br.minhagranaapi.auth.api;
 
 import com.br.minhagranaapi.auth.service.CadastroService;
+import com.br.minhagranaapi.usuario.api.UsuarioResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;

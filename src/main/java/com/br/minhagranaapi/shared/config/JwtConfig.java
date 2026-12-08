@@ -1,5 +1,6 @@
 package com.br.minhagranaapi.shared.config;
 
+import com.br.minhagranaapi.usuario.repository.UsuarioRepository;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -15,6 +16,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import org.bson.types.ObjectId;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -62,14 +64,20 @@ public class JwtConfig {
     }
 
     @Bean
-    NimbusJwtDecoder decodificadorJwt(KeyPair chavesJwt, Clock relogio) {
+    NimbusJwtDecoder decodificadorJwt(KeyPair chavesJwt, Clock relogio, UsuarioRepository usuarios) {
         var decoder = NimbusJwtDecoder.withPublicKey((RSAPublicKey) chavesJwt.getPublic())
                 .signatureAlgorithm(SignatureAlgorithm.RS256).build();
         var validade = new JwtTimestampValidator(Duration.ZERO);
         validade.setClock(relogio);
         var expiracao = new JwtClaimValidator<Instant>("exp",
                 exp -> exp != null && exp.isAfter(relogio.instant()));
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(expiracao, validade, new JwtIssuerValidator(EMISSOR)));
+        var validadoresDoJwt = new DelegatingOAuth2TokenValidator<>(expiracao, validade, new JwtIssuerValidator(EMISSOR));
+        var contaAtiva = new JwtClaimValidator<String>("sub",
+                id -> id != null && ObjectId.isValid(id) && usuarios.existsById(id));
+        decoder.setJwtValidator(jwt -> {
+            var resultado = validadoresDoJwt.validate(jwt);
+            return resultado.hasErrors() ? resultado : contaAtiva.validate(jwt);
+        });
         return decoder;
     }
 }

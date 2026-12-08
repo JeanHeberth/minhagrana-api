@@ -1,5 +1,6 @@
 package com.br.minhagranaapi.auth.api;
 
+import com.br.minhagranaapi.shared.seguranca.SenhaRn02;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,7 +17,7 @@ public record RedefinirSenhaRequest(
         @Schema(example = "NovaSenha123", format = "password", minLength = 8, maxLength = 64,
                 description = "De 8 a 64 caracteres, com ao menos uma letra e um número (RN02).")
         @NotNull(message = "é obrigatório")
-        @Pattern(regexp = CadastroRequest.SenhaRn02.REGEX, message = CadastroRequest.SenhaRn02.MENSAGEM)
+        @Pattern(regexp = SenhaRn02.REGEX, message = SenhaRn02.MENSAGEM)
         String novaSenha) {
 
     /** Token e senha nunca vão para log (RNF03). */

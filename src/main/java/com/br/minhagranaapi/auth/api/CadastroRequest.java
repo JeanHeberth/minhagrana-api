@@ -1,6 +1,7 @@
 package com.br.minhagranaapi.auth.api;
 
 import com.br.minhagranaapi.auth.service.NovoUsuario;
+import com.br.minhagranaapi.shared.seguranca.SenhaRn02;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -37,12 +38,4 @@ public record CadastroRequest(
         return "CadastroRequest[nome=" + nome + "]";
     }
 
-    /** RN02: senha com 8 a 64 caracteres, ao menos uma letra e um número. */
-    static final class SenhaRn02 {
-        static final String REGEX = "^(?=.*[A-Za-z])(?=.*\\d).{8,64}$";
-        static final String MENSAGEM = "deve ter de 8 a 64 caracteres, com ao menos uma letra e um número";
-
-        private SenhaRn02() {
-        }
-    }
 }
