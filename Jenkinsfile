@@ -20,7 +20,7 @@ pipeline {
                 script {
                     if (isUnix()) {
                         sh '''
-                            export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+                            export JAVA_HOME=$(/usr/libexec/java_home -v 21)
                             export PATH="$JAVA_HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
                             chmod +x gradlew
