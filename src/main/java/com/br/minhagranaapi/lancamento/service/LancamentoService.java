@@ -117,7 +117,7 @@ public class LancamentoService {
                         : new Referencia(item.getCategoriaId(), nomesDasCategorias.get(item.getCategoriaId()))))
                 .toList();
         var paginas = (int) ((total + tamanho - 1) / tamanho);
-        return new PaginaDeLancamentos(conteudo, pagina, tamanho, total, paginas);
+        return new PaginaDeLancamentos(conteudo, pagina, tamanho, total, paginas, null);
     }
 
     private PeriodoEFiltros resolver(FiltroDeLancamentos filtro) {

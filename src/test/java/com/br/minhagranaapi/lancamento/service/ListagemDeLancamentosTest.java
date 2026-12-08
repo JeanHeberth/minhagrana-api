@@ -19,9 +19,11 @@ import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
+import com.br.minhagranaapi.lancamento.domain.Totais;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,6 +44,11 @@ class ListagemDeLancamentosTest {
     private final LancamentoRepository repositorio = mock(LancamentoRepository.class);
     private final LancamentoService servico = new LancamentoService(repositorio, mock(ContaService.class),
             mock(CategoriaService.class), relogio);
+
+    @org.junit.jupiter.api.BeforeEach
+    void somaVaziaPorPadrao() {
+        when(repositorio.somar(anyString(), any())).thenReturn(new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+    }
 
     private static FiltroDeLancamentos semFiltros() {
         return new FiltroDeLancamentos(null, null, null, null, null, null, null);
@@ -146,5 +153,28 @@ class ListagemDeLancamentosTest {
         assertThat(pagina.content().get(0).conta()).isEqualTo(new Referencia(CONTA, "Nubank"));
         assertThat(pagina.content().get(0).categoria()).isEqualTo(new Referencia(CATEGORIA, "Mercado"));
         assertThat(pagina.content().get(1).categoria()).isNull();
+    }
+
+    @Test
+    void totaisSeguemOFiltroComResultadoEDuasCasasP1() {
+        var filtros = new PeriodoEFiltros("2026-12-01", "2026-12-31", null, null, null, true, null);
+        when(repositorio.somar(USUARIO, filtros)).thenReturn(new BigDecimal[] {new BigDecimal("100.5"),
+                new BigDecimal("30.25")});
+
+        var totais = servico.listar(USUARIO, new FiltroDeLancamentos(null, null, null, null, null, true, null),
+                Ordenacao.DATA_DESC, 0, 20).totais();
+
+        assertThat(totais).isEqualTo(new Totais(new BigDecimal("100.50"), new BigDecimal("30.25"),
+                new BigDecimal("70.25")));
+    }
+
+    @Test
+    void semLancamentosNoFiltroOsTotaisSaoZeroP2() {
+        when(repositorio.somar(eq(USUARIO), any())).thenReturn(new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+
+        var totais = servico.listar(USUARIO, new FiltroDeLancamentos(null, null, CONTA, null, null, null, null),
+                Ordenacao.DATA_DESC, 0, 20).totais();
+
+        assertThat(totais).isEqualTo(new Totais(new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("0.00")));
     }
 }

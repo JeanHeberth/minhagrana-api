@@ -35,6 +35,9 @@ class ListagemDeLancamentosIT {
     @LocalServerPort
     private int porta;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongo;
+
     private ClienteDaApi api() {
         return new ClienteDaApi(porta);
     }
@@ -156,6 +159,80 @@ class ListagemDeLancamentosIT {
     }
 
     @Test
+    @DisplayName("MG-61 / TS-004 e TS-007 totais seguem o filtro, com pendentes sem pago e sem transferências (P1)")
+    void totaisSeguemOFiltro() throws Exception {
+        var m = massa();
+        var dia = LocalDate.of(2026, 7, 10);
+        lancar(m.pessoa(), "RECEITA", "5000", dia, m.nubank(), m.salario(), "Salário", true);
+        lancar(m.pessoa(), "RECEITA", "300.50", dia, m.nubank(), m.salario(), "Freela a receber", false);
+        lancar(m.pessoa(), "DESPESA", "1200", dia, m.nubank(), m.moradia(), "Aluguel", true);
+        lancar(m.pessoa(), "DESPESA", "450.25", dia, m.inter(), m.mercado(), "Mercado", false);
+        transferir(m, dia, "700");
+        var periodo = "?inicio=2026-07-01&fim=2026-07-31";
+
+        assertThat(totais(listar(m.pessoa(), periodo))).containsExactly("5300.50", "1650.25", "3650.25");
+        assertThat(totais(listar(m.pessoa(), periodo + "&pago=true"))).containsExactly("5000.00", "1200.00", "3800.00");
+        assertThat(totais(listar(m.pessoa(), periodo + "&pago=false"))).containsExactly("300.50", "450.25", "-149.75");
+        assertThat(totais(listar(m.pessoa(), periodo + "&tipo=DESPESA"))).containsExactly("0.00", "1650.25", "-1650.25");
+        assertThat(totais(listar(m.pessoa(), periodo + "&tipo=TRANSFERENCIA_SAIDA"))).containsExactly("0.00", "0.00", "0.00");
+        assertThat(listar(m.pessoa(), periodo + "&tipo=TRANSFERENCIA_SAIDA").path("totalElements").asLong()).isEqualTo(1);
+
+        var paginaPequena = listar(m.pessoa(), periodo + "&size=1&page=3");
+        assertThat(totais(paginaPequena)).as("totais do filtro inteiro, não só da página")
+                .containsExactly("5300.50", "1650.25", "3650.25");
+        assertThat(totais(listar(m.pessoa(), "?inicio=2026-08-01&fim=2026-08-31"))).containsExactly("0.00", "0.00", "0.00");
+    }
+
+    @Test
+    @DisplayName("MG-61 / TS-008 conta ou categoria de outro usuário ou inexistente no filtro respondem 200 vazio (P2)")
+    void filtroComIdDeOutroUsuarioOuInexistente() throws Exception {
+        var dona = massa();
+        var outra = massa();
+        var dia = LocalDate.of(2026, 6, 5);
+        lancar(dona.pessoa(), "DESPESA", "10", dia, dona.nubank(), dona.mercado(), "Da dona", true);
+        lancar(outra.pessoa(), "DESPESA", "20", dia, outra.nubank(), outra.mercado(), "Da outra", true);
+        var pets = json.readTree(api().requisicao("POST", "/api/v1/categorias", outra.pessoa().access(),
+                "{\"nome\":\"Pets\",\"tipo\":\"DESPESA\"}").body()).path("id").asString();
+        var periodo = "?inicio=2026-06-01&fim=2026-06-30";
+
+        var respostas = new ArrayList<String>();
+        for (var filtro : List.of("&contaId=" + outra.nubank(), "&categoriaId=" + pets,
+                "&contaId=" + new org.bson.types.ObjectId().toHexString(),
+                "&categoriaId=" + new org.bson.types.ObjectId().toHexString())) {
+            var resposta = api().requisicao("GET", LANCAMENTOS + periodo + filtro, dona.pessoa().access(), null);
+            assertThat(resposta.statusCode()).as(filtro).isEqualTo(200);
+            var pagina = json.readTree(resposta.body());
+            assertThat(pagina.path("content").size()).as(filtro).isZero();
+            assertThat(pagina.path("totalElements").asLong()).as(filtro).isZero();
+            assertThat(pagina.path("totalPages").asInt()).as(filtro).isZero();
+            assertThat(totais(pagina)).as(filtro).containsExactly("0.00", "0.00", "0.00");
+            respostas.add(resposta.body());
+        }
+        assertThat(respostas).as("mesma resposta para id de outro usuário e inexistente").containsOnly(respostas.get(0));
+    }
+
+    @Test
+    @DisplayName("MG-61 / TS-009 busca sem espaços nas pontas, sem diferenciar maiúsculas, e vazia não filtra")
+    void regraDaBusca() throws Exception {
+        var m = massa();
+        var dia = LocalDate.of(2026, 5, 5);
+        lancar(m.pessoa(), "DESPESA", "100", dia, m.nubank(), m.mercado(), "Mercado do mês", true);
+        lancar(m.pessoa(), "DESPESA", "40", dia, m.nubank(), m.moradia(), "Conta de luz", true);
+        var periodo = "?inicio=2026-05-01&fim=2026-05-31";
+
+        var mercado = listar(m.pessoa(), periodo + "&busca=mercado");
+        assertThat(descricoes(mercado)).containsExactly("Mercado do mês");
+        assertThat(listar(m.pessoa(), periodo + "&busca=" + codificar("  mercado  ")).toString()).isEqualTo(mercado.toString());
+        assertThat(listar(m.pessoa(), periodo + "&busca=MERCADO").toString()).isEqualTo(mercado.toString());
+
+        var semBusca = listar(m.pessoa(), periodo);
+        assertThat(semBusca.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(listar(m.pessoa(), periodo + "&busca=" + codificar("   ")).toString()).isEqualTo(semBusca.toString());
+        assertThat(listar(m.pessoa(), periodo + "&busca=").toString()).isEqualTo(semBusca.toString());
+        assertThat(listar(m.pessoa(), periodo + "&busca=" + codificar("do mês")).path("totalElements").asLong()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("MG-61 / TS-005 início depois do fim responde 400 no campo fim")
     void inicioDepoisDoFimResponde400() throws Exception {
         var m = massa();
@@ -235,6 +312,25 @@ class ListagemDeLancamentosIT {
         var campos = new ArrayList<String>();
         problema.path("erros").forEach(erro -> campos.add(erro.path("campo").asString()));
         return campos;
+    }
+
+    private static List<String> totais(JsonNode pagina) {
+        var totais = pagina.path("totais");
+        return List.of(totais.path("receitas").decimalValue().setScale(2).toPlainString(),
+                totais.path("despesas").decimalValue().setScale(2).toPlainString(),
+                totais.path("resultado").decimalValue().setScale(2).toPlainString());
+    }
+
+    /** Transferência gravada direto no banco, no formato da seção 5.2, até existir a API (MG-69). */
+    private void transferir(Massa m, LocalDate dia, String valor) {
+        var par = new org.bson.types.ObjectId();
+        for (var lado : List.of(new String[] {"TRANSFERENCIA_SAIDA", m.nubank()}, new String[] {"TRANSFERENCIA_ENTRADA", m.inter()})) {
+            mongo.insert(new org.bson.Document("usuarioId", m.pessoa().id())
+                    .append("contaId", new org.bson.types.ObjectId(lado[1])).append("categoriaId", null)
+                    .append("tipo", lado[0]).append("descricao", "Transferência")
+                    .append("valor", new org.bson.types.Decimal128(new BigDecimal(valor))).append("data", dia.toString())
+                    .append("pago", true).append("transferenciaId", par), "lancamentos");
+        }
     }
 
     private static List<String> datas(JsonNode pagina) {

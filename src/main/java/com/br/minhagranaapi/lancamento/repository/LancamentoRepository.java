@@ -5,6 +5,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -60,6 +61,11 @@ public class LancamentoRepository {
                 .skip((long) pagina * tamanho)
                 .limit(tamanho);
         return mongo.find(consulta, Lancamento.class);
+    }
+
+    /** Somas de RECEITA e DESPESA do filtro (pagos e pendentes, salvo filtro de pago), na ordem receitas, despesas. */
+    public BigDecimal[] somar(String usuarioId, PeriodoEFiltros filtros) {
+        throw new UnsupportedOperationException();
     }
 
     public long contar(String usuarioId, PeriodoEFiltros filtros) {
