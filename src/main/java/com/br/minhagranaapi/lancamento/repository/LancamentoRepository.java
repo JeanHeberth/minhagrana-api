@@ -7,12 +7,17 @@ import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
+import org.bson.Document;
 import org.bson.types.ObjectId;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Collation;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
@@ -45,21 +50,65 @@ public class LancamentoRepository {
                 FindAndModifyOptions.options().returnNew(true), Lancamento.class);
     }
 
+    /** Página do filtro, com desempate por _id para a ordem ser estável entre páginas. */
     public List<Lancamento> listar(String usuarioId, PeriodoEFiltros filtros, Ordenacao ordem, int pagina,
             int tamanho) {
-        throw new UnsupportedOperationException();
+        var direcao = ordem.crescente() ? Sort.Direction.ASC : Sort.Direction.DESC;
+        var consulta = query(doFiltro(usuarioId, filtros))
+                .with(Sort.by(direcao, ordem.campo()).and(Sort.by(direcao, "_id")))
+                .collation(Collation.of("pt").strength(2))
+                .skip((long) pagina * tamanho)
+                .limit(tamanho);
+        return mongo.find(consulta, Lancamento.class);
     }
 
     public long contar(String usuarioId, PeriodoEFiltros filtros) {
-        throw new UnsupportedOperationException();
+        return mongo.count(query(doFiltro(usuarioId, filtros)), Lancamento.class);
     }
 
     public Map<String, String> nomesDasContas(String usuarioId, Collection<String> ids) {
-        throw new UnsupportedOperationException();
+        return nomes("contas", Criteria.where("usuarioId").is(new ObjectId(usuarioId)), ids);
     }
 
+    /** Categorias do usuário ou padrão (usuarioId nulo). */
     public Map<String, String> nomesDasCategorias(String usuarioId, Collection<String> ids) {
-        throw new UnsupportedOperationException();
+        return nomes("categorias", new Criteria().orOperator(Criteria.where("usuarioId").is(new ObjectId(usuarioId)),
+                Criteria.where("usuarioId").is(null)), ids);
+    }
+
+    private Map<String, String> nomes(String colecao, Criteria dono, Collection<String> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        var consulta = query(new Criteria().andOperator(dono,
+                Criteria.where("_id").in(ids.stream().map(ObjectId::new).toList())));
+        consulta.fields().include("nome");
+        var nomes = new HashMap<String, String>();
+        mongo.find(consulta, Document.class, colecao)
+                .forEach(documento -> nomes.put(documento.getObjectId("_id").toHexString(), documento.getString("nome")));
+        return nomes;
+    }
+
+    /** Busca é trecho literal da descrição, sem diferenciar maiúsculas (contrato). */
+    private static Criteria doFiltro(String usuarioId, PeriodoEFiltros filtros) {
+        var criterio = Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("data").gte(filtros.inicio()).lte(filtros.fim());
+        if (filtros.contaId() != null) {
+            criterio.and("contaId").is(new ObjectId(filtros.contaId()));
+        }
+        if (filtros.categoriaId() != null) {
+            criterio.and("categoriaId").is(new ObjectId(filtros.categoriaId()));
+        }
+        if (filtros.tipo() != null) {
+            criterio.and("tipo").is(filtros.tipo().name());
+        }
+        if (filtros.pago() != null) {
+            criterio.and("pago").is(filtros.pago());
+        }
+        if (filtros.busca() != null) {
+            criterio.and("descricao").regex(Pattern.quote(filtros.busca()), "i");
+        }
+        return criterio;
     }
 
     private static Criteria daPessoa(String usuarioId, String id) {
