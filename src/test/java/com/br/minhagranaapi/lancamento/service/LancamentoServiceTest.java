@@ -149,6 +149,7 @@ class LancamentoServiceTest {
                 .isInstanceOf(RecursoNaoEncontradoException.class);
         verify(contas, never()).exigirContaQueAceitaLancamentos(anyString(), anyString());
 
+        Mockito.reset(categorias);
         cenarioValido();
         when(contas.exigirContaQueAceitaLancamentos(USUARIO, CONTA))
                 .thenThrow(new RecursoNaoEncontradoException("Conta não encontrada."));
