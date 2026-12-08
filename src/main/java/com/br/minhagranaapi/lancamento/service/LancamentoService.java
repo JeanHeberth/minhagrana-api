@@ -4,6 +4,7 @@ import com.br.minhagranaapi.categoria.service.CategoriaService;
 import com.br.minhagranaapi.conta.service.ContaService;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
+import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
@@ -87,6 +88,11 @@ public class LancamentoService {
             throw naoEncontrado();
         }
         return detalhar(usuarioId, pago);
+    }
+
+    public PaginaDeLancamentos listar(String usuarioId, FiltroDeLancamentos filtro, Ordenacao ordem, int pagina,
+            int tamanho) {
+        throw new UnsupportedOperationException("MG-61: a implementar");
     }
 
     private LancamentoDetalhado detalhar(String usuarioId, Lancamento lancamento) {

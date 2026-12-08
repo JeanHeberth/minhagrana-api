@@ -3,7 +3,12 @@ package com.br.minhagranaapi.lancamento.repository;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
+import com.br.minhagranaapi.lancamento.domain.Ordenacao;
+import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
@@ -38,6 +43,23 @@ public class LancamentoRepository {
         }
         return mongo.findAndModify(query(daPessoa(usuarioId, id)), mudanca,
                 FindAndModifyOptions.options().returnNew(true), Lancamento.class);
+    }
+
+    public List<Lancamento> listar(String usuarioId, PeriodoEFiltros filtros, Ordenacao ordem, int pagina,
+            int tamanho) {
+        throw new UnsupportedOperationException();
+    }
+
+    public long contar(String usuarioId, PeriodoEFiltros filtros) {
+        throw new UnsupportedOperationException();
+    }
+
+    public Map<String, String> nomesDasContas(String usuarioId, Collection<String> ids) {
+        throw new UnsupportedOperationException();
+    }
+
+    public Map<String, String> nomesDasCategorias(String usuarioId, Collection<String> ids) {
+        throw new UnsupportedOperationException();
     }
 
     private static Criteria daPessoa(String usuarioId, String id) {
