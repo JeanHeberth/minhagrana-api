@@ -22,10 +22,9 @@ public record CadastroRequest(
         @Size(max = 254, message = "deve ter no máximo 254 caracteres")
         String email,
 
-        @Schema(example = "Senha123", format = "password",
+        @Schema(example = "Senha123", format = "password", minLength = 8, maxLength = 64,
                 description = "De 8 a 64 caracteres, com ao menos uma letra e um número (RN02).")
         @NotNull(message = "é obrigatório")
-        @Size(min = 8, max = 64, message = SenhaRn02.MENSAGEM)
         @Pattern(regexp = SenhaRn02.REGEX, message = SenhaRn02.MENSAGEM)
         String senha) {
 
