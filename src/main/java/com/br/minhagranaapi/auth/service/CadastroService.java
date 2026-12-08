@@ -1,6 +1,8 @@
 package com.br.minhagranaapi.auth.service;
 
 import com.br.minhagranaapi.shared.erro.ConflitoException;
+import com.br.minhagranaapi.shared.erro.DadosInvalidosException;
+import com.br.minhagranaapi.shared.seguranca.SenhaRn02;
 import com.br.minhagranaapi.usuario.domain.Usuario;
 import com.br.minhagranaapi.usuario.repository.UsuarioRepository;
 import java.time.Clock;
@@ -34,6 +36,9 @@ public class CadastroService {
         var email = novo.email().strip().toLowerCase(Locale.ROOT);
         if (repositorio.existsByEmail(email)) {
             throw new ConflitoException(EMAIL_JA_CADASTRADO);
+        }
+        if (!SenhaRn02.aceitaPeloBCrypt(novo.senha())) {
+            throw new DadosInvalidosException("A senha deve ter no máximo 72 bytes em UTF-8.");
         }
         var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
         var usuario = new Usuario();

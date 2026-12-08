@@ -272,10 +272,9 @@ paths:
         - Usuário
       summary: Excluir minha conta e todos os dados
       operationId: excluirUsuario
-      description: 'Exige a senha atual. Apaga numa transação todos os documentos do usuário.
-
-
-        História: HU-07.'
+      description: >-
+        Exige a senha atual. Apaga em uma transação os dados e refresh tokens da conta.
+        Os access tokens da conta deixam de autenticar. História HU-07.
       requestBody:
         required: true
         content:
@@ -287,6 +286,11 @@ paths:
       responses:
         '204':
           description: Conta e dados removidos (RN19).
+          headers:
+            Set-Cookie:
+              description: Remove o cookie refreshToken.
+              schema:
+                type: string
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
@@ -1581,6 +1585,7 @@ components:
         senhaAtual:
           type: string
           format: password
+          minLength: 1
         novaSenha:
           $ref: '#/components/schemas/Senha'
     ExcluirUsuarioRequest:
@@ -1591,6 +1596,7 @@ components:
         senha:
           type: string
           format: password
+          minLength: 1
     TipoConta:
       type: string
       enum:
