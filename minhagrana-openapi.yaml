@@ -1548,6 +1548,7 @@ components:
           type: string
         novaSenha:
           $ref: '#/components/schemas/Senha'
+          description: A nova senha deve ter até 72 bytes em UTF-8, limite do BCrypt.
     Usuario:
       type: object
       required:
