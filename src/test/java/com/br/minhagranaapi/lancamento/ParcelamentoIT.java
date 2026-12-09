@@ -1,6 +1,7 @@
 package com.br.minhagranaapi.lancamento;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.br.minhagranaapi.ClienteDaApi;
@@ -13,6 +14,8 @@ import java.util.List;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -52,9 +55,14 @@ class ParcelamentoIT {
 
     private HttpResponse<String> parcelar(Cenario c, String descricao, String valor, String data, int parcelas,
             String extras) throws Exception {
+        return lancar(c, descricao, valor, data, ",\"parcelas\":" + parcelas + extras);
+    }
+
+    private HttpResponse<String> lancar(Cenario c, String descricao, String valor, String data, String extras)
+            throws Exception {
         return api().requisicao("POST", LANCAMENTOS, c.pessoa().access(), """
-                {"tipo":"DESPESA","descricao":"%s","valor":%s,"data":"%s","contaId":"%s","categoriaId":"%s","parcelas":%d%s}
-                """.formatted(descricao, valor, data, c.conta(), c.despesa(), parcelas, extras));
+                {"tipo":"DESPESA","descricao":"%s","valor":%s,"data":"%s","contaId":"%s","categoriaId":"%s"%s}
+                """.formatted(descricao, valor, data, c.conta(), c.despesa(), extras));
     }
 
     private List<JsonNode> parcelas(Cenario c) throws Exception {
@@ -73,6 +81,34 @@ class ParcelamentoIT {
     private BigDecimal saldo(Cenario c) throws Exception {
         var resposta = api().requisicao("GET", "/api/v1/contas/" + c.conta(), c.pessoa().access(), null);
         return json.readTree(resposta.body()).path("saldoAtual").decimalValue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2.5", "\"2\"", "null"})
+    @DisplayName("MG-104 / TS-013 parcelas de tipo inválido respondem 400 sem gravar lançamentos")
+    void parcelasDeTipoInvalidoSaoRejeitadas(String valorJson) throws Exception {
+        var c = cenario();
+        var resposta = lancar(c, "Compra", "100", "2026-12-10", ",\"parcelas\":" + valorJson);
+
+        assertSoftly(verificacao -> {
+            verificacao.assertThat(resposta.statusCode()).isEqualTo(400);
+            verificacao.assertThat(resposta.headers().firstValue("Content-Type").orElse(""))
+                    .startsWith("application/problem+json");
+            verificacao.assertThat(json.readTree(resposta.body()).path("erros").findValuesAsString("campo"))
+                    .containsExactly("parcelas");
+            verificacao.assertThat(total(c)).isZero();
+        });
+    }
+
+    @Test
+    @DisplayName("MG-104 / TS-013 omitir parcelas cria um lançamento avulso")
+    void parcelasOmitidasCriamLancamentoAvulso() throws Exception {
+        var c = cenario();
+        var resposta = lancar(c, "Compra", "100", "2026-12-10", "");
+
+        assertThat(resposta.statusCode()).isEqualTo(201);
+        assertThat(json.readTree(resposta.body()).hasNonNull("parcelamento")).isFalse();
+        assertThat(total(c)).isEqualTo(1);
     }
 
     @Test
