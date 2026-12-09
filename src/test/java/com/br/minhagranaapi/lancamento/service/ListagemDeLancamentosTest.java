@@ -23,6 +23,7 @@ import com.br.minhagranaapi.lancamento.domain.Totais;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -43,7 +44,7 @@ class ListagemDeLancamentosTest {
     private final Clock relogio = Clock.fixed(Instant.parse("2027-01-01T02:00:00Z"), ZoneOffset.UTC);
     private final LancamentoRepository repositorio = mock(LancamentoRepository.class);
     private final LancamentoService servico = new LancamentoService(repositorio, mock(ContaService.class),
-            mock(CategoriaService.class), relogio);
+            mock(CategoriaService.class), mock(TransacoesMongo.class), relogio);
 
     @org.junit.jupiter.api.BeforeEach
     void somaVaziaPorPadrao() {

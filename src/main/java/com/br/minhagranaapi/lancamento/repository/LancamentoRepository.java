@@ -55,6 +55,11 @@ public class LancamentoRepository {
                 FindAndModifyOptions.options().returnNew(true), Lancamento.class);
     }
 
+    /** Remove os lançamentos do usuário com o mesmo transferenciaId (os dois lados, RN10) e devolve quantos. */
+    public long removerPar(String usuarioId, String transferenciaId) {
+        throw new UnsupportedOperationException();
+    }
+
     public boolean remover(String usuarioId, String id) {
         return mongo.remove(query(daPessoa(usuarioId, id)), Lancamento.class).getDeletedCount() == 1;
     }

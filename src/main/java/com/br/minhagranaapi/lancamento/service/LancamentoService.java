@@ -14,6 +14,7 @@ import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -40,13 +41,15 @@ public class LancamentoService {
     private final LancamentoRepository lancamentos;
     private final ContaService contas;
     private final CategoriaService categorias;
+    private final TransacoesMongo transacoes;
     private final Clock relogio;
 
     public LancamentoService(LancamentoRepository lancamentos, ContaService contas, CategoriaService categorias,
-            Clock relogio) {
+            TransacoesMongo transacoes, Clock relogio) {
         this.lancamentos = lancamentos;
         this.contas = contas;
         this.categorias = categorias;
+        this.transacoes = transacoes;
         this.relogio = relogio;
     }
 

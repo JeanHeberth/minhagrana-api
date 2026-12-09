@@ -1,10 +1,13 @@
 package com.br.minhagranaapi.lancamento;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
 import com.br.minhagranaapi.TestcontainersConfiguration;
+import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
@@ -18,7 +21,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.mockito.Mockito;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.json.JsonMapper;
 
 /** HU-12 Editar e excluir lançamento (MG-65). Os nomes citam os cenários do card de teste MG-66. */
@@ -35,6 +40,9 @@ class EdicaoDeLancamentoIT {
 
     @Autowired
     private MongoTemplate mongo;
+
+    @MockitoSpyBean
+    private LancamentoRepository lancamentos;
 
     private ClienteDaApi api() {
         return new ClienteDaApi(porta);
@@ -250,6 +258,88 @@ class EdicaoDeLancamentoIT {
         assertThat(api().requisicao("DELETE", LANCAMENTOS + "/" + outro + "?escopo=TODAS", c.pessoa().access(), null)
                 .statusCode()).isEqualTo(204);
         assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("1000.00");
+    }
+
+    /** Transferência de 70 do Nubank para o Inter, gravada direto no banco até existir o MG-69. Devolve os dois ids. */
+    private String[] transferir(Cenario c, Pessoa dona, String saida, String entrada) {
+        var par = new ObjectId();
+        var lados = new String[2];
+        var dados = List.of(new String[] {"TRANSFERENCIA_SAIDA", saida}, new String[] {"TRANSFERENCIA_ENTRADA", entrada});
+        for (int i = 0; i < 2; i++) {
+            var id = new ObjectId();
+            lados[i] = id.toHexString();
+            mongo.insert(new Document("_id", id).append("usuarioId", dona.id())
+                    .append("contaId", new ObjectId(dados.get(i)[1])).append("categoriaId", null)
+                    .append("tipo", dados.get(i)[0]).append("descricao", "Transferência")
+                    .append("valor", new Decimal128(new BigDecimal("70.00"))).append("data", "2026-12-04")
+                    .append("pago", true).append("transferenciaId", par), "lancamentos");
+        }
+        return lados;
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-012 excluir um lado de transferência exclui os dois e recalcula os saldos (D7)")
+    void excluirUmLadoExcluiOPar() throws Exception {
+        for (int alvo = 0; alvo < 2; alvo++) {
+            var c = cenario();
+            var lados = transferir(c, c.pessoa(), c.nubank(), c.inter());
+            assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("830.00");
+            assertThat(saldo(c.pessoa(), c.inter())).isEqualByComparingTo("1070.00");
+
+            var resposta = api().requisicao("DELETE", LANCAMENTOS + "/" + lados[alvo], c.pessoa().access(), null);
+
+            assertThat(resposta.statusCode()).as("lado %d", alvo).isEqualTo(204);
+            for (var lado : lados) {
+                assertThat(api().requisicao("GET", LANCAMENTOS + "/" + lado, c.pessoa().access(), null).statusCode())
+                        .isEqualTo(404);
+            }
+            assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("900.00");
+            assertThat(saldo(c.pessoa(), c.inter())).isEqualByComparingTo("1000.00");
+            assertThat(api().requisicao("GET", LANCAMENTOS + "/" + c.lancamento(), c.pessoa().access(), null)
+                    .statusCode()).as("o lançamento comum da conta não é afetado").isEqualTo(200);
+        }
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-012 lado de transferência de outro usuário responde 404 e nada é excluído (D7)")
+    void ladoDeOutroUsuarioNaoExcluiNada() throws Exception {
+        var dona = cenario();
+        var intrusa = cenario();
+        var lados = transferir(dona, dona.pessoa(), dona.nubank(), dona.inter());
+
+        for (var lado : lados) {
+            assertThat(api().requisicao("DELETE", LANCAMENTOS + "/" + lado, intrusa.pessoa().access(), null).statusCode())
+                    .isEqualTo(404);
+        }
+
+        for (var lado : lados) {
+            assertThat(api().requisicao("GET", LANCAMENTOS + "/" + lado, dona.pessoa().access(), null).statusCode())
+                    .isEqualTo(200);
+        }
+        assertThat(saldo(dona.pessoa(), dona.nubank())).isEqualByComparingTo("830.00");
+        assertThat(saldo(dona.pessoa(), dona.inter())).isEqualByComparingTo("1070.00");
+    }
+
+    @Test
+    @DisplayName("MG-65 / TS-012 se a exclusão do par falhar, nenhum dos dois lados é excluído (D7)")
+    void falhaNaExclusaoDoParNaoExcluiNenhum() throws Exception {
+        var c = cenario();
+        var lados = transferir(c, c.pessoa(), c.nubank(), c.inter());
+        doAnswer(chamada -> {
+            chamada.callRealMethod();
+            throw new IllegalStateException("Falha simulada antes do commit.");
+        }).when(lancamentos).removerPar(any(), any());
+
+        var resposta = api().requisicao("DELETE", LANCAMENTOS + "/" + lados[0], c.pessoa().access(), null);
+
+        assertThat(resposta.statusCode()).isEqualTo(500);
+        Mockito.reset(lancamentos);
+        for (var lado : lados) {
+            assertThat(api().requisicao("GET", LANCAMENTOS + "/" + lado, c.pessoa().access(), null).statusCode())
+                    .isEqualTo(200);
+        }
+        assertThat(saldo(c.pessoa(), c.nubank())).isEqualByComparingTo("830.00");
+        assertThat(saldo(c.pessoa(), c.inter())).isEqualByComparingTo("1070.00");
     }
 
     @Test

@@ -19,13 +19,16 @@ import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -43,10 +46,11 @@ class EdicaoDeLancamentoTest {
     private static final String CATEGORIA = "665f1c2a9b1e8a3d4c5b6a20";
 
     private final LancamentoRepository repositorio = mock(LancamentoRepository.class);
+    private final TransacoesMongo transacoes = mock(TransacoesMongo.class);
     private final ContaService contas = mock(ContaService.class);
     private final CategoriaService categorias = mock(CategoriaService.class);
     private final LancamentoService servico = new LancamentoService(repositorio, contas, categorias,
-            Clock.fixed(AGORA, ZoneOffset.UTC));
+            transacoes, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private static Lancamento existente() {
         var lancamento = new Lancamento();
@@ -169,7 +173,8 @@ class EdicaoDeLancamentoTest {
     }
 
     @Test
-    void excluiLancamentoDoUsuario() {
+    void excluiLancamentoComumDoUsuario() {
+        when(repositorio.buscar(USUARIO, LANCAMENTO)).thenReturn(Optional.of(existente()));
         when(repositorio.remover(USUARIO, LANCAMENTO)).thenReturn(true);
 
         servico.excluir(USUARIO, LANCAMENTO);
@@ -179,12 +184,14 @@ class EdicaoDeLancamentoTest {
 
     @Test
     void excluirLancamentoDeOutroUsuarioOuIdInvalidoDa404() {
-        when(repositorio.remover(anyString(), anyString())).thenReturn(false);
+        when(repositorio.buscar(anyString(), anyString())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servico.excluir(USUARIO, LANCAMENTO))
                 .isInstanceOf(RecursoNaoEncontradoException.class).hasMessage("Lançamento não encontrado.");
         assertThatThrownBy(() -> servico.excluir(USUARIO, "x")).isInstanceOf(RecursoNaoEncontradoException.class);
-        verify(repositorio, never()).remover(USUARIO, "x");
+        verify(repositorio, never()).buscar(USUARIO, "x");
+        verify(repositorio, never()).remover(anyString(), anyString());
+        verify(repositorio, never()).removerPar(anyString(), anyString());
     }
 
     @Test
@@ -289,5 +296,50 @@ class EdicaoDeLancamentoTest {
                 .isInstanceOf(RegraDeNegocioException.class)
                 .hasMessage("Lados de transferência não são editados por aqui.");
         verify(repositorio, never()).atualizar(any());
+    }
+
+    private static final String PAR = "665f1c2a9b1e8a3d4c5b6a90";
+
+    private void ladoDeTransferencia(TipoLancamento tipo) {
+        var lado = existente();
+        lado.setTipo(tipo);
+        lado.setCategoriaId(null);
+        lado.setTransferenciaId(PAR);
+        when(repositorio.buscar(USUARIO, LANCAMENTO)).thenReturn(Optional.of(lado));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void excluirUmLadoDeTransferenciaExcluiOsDoisNumaTransacaoD7() {
+        when(transacoes.executar(any())).thenAnswer(chamada -> ((Supplier<Object>) chamada.getArgument(0)).get());
+        when(repositorio.removerPar(USUARIO, PAR)).thenReturn(2L);
+
+        for (var tipo : List.of(TipoLancamento.TRANSFERENCIA_SAIDA, TipoLancamento.TRANSFERENCIA_ENTRADA)) {
+            ladoDeTransferencia(tipo);
+            servico.excluir(USUARIO, LANCAMENTO);
+        }
+
+        verify(transacoes, Mockito.times(2)).executar(any());
+        verify(repositorio, Mockito.times(2)).removerPar(USUARIO, PAR);
+        verify(repositorio, never()).remover(anyString(), anyString());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void paresNaoEncontradosNaExclusaoDa404D7() {
+        when(transacoes.executar(any())).thenAnswer(chamada -> ((Supplier<Object>) chamada.getArgument(0)).get());
+        ladoDeTransferencia(TipoLancamento.TRANSFERENCIA_SAIDA);
+        when(repositorio.removerPar(USUARIO, PAR)).thenReturn(0L);
+
+        assertThatThrownBy(() -> servico.excluir(USUARIO, LANCAMENTO)).isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void ladoDeTransferenciaDeOutroUsuarioDa404SemExcluirNadaD7() {
+        when(repositorio.buscar(anyString(), anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servico.excluir(USUARIO, LANCAMENTO)).isInstanceOf(RecursoNaoEncontradoException.class);
+        verify(repositorio, never()).removerPar(anyString(), anyString());
+        verify(transacoes, never()).executar(any());
     }
 }
