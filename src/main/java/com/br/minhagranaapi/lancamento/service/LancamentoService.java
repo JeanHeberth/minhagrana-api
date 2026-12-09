@@ -122,8 +122,16 @@ public class LancamentoService {
                 new Referencia(categoria.getId(), categoria.getNome()));
     }
 
+    /**
+     * Exclui o lançamento do usuário. Um lado de transferência exclui os dois lançamentos do mesmo transferenciaId
+     * numa transação, e o saldo das duas contas se ajusta pela agregação (RN10, decisão D7 do MG-65).
+     */
     public void excluir(String usuarioId, String id) {
-        if (!ObjectId.isValid(id) || !lancamentos.remover(usuarioId, id)) {
+        var lancamento = exigirLancamento(usuarioId, id);
+        var removidos = lancamento.getTransferenciaId() == null
+                ? (lancamentos.remover(usuarioId, id) ? 1L : 0L)
+                : transacoes.executar(() -> lancamentos.removerPar(usuarioId, lancamento.getTransferenciaId()));
+        if (removidos == 0) {
             throw naoEncontrado();
         }
     }
