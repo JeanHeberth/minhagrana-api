@@ -43,6 +43,28 @@ public class LancamentoRepository {
         return Optional.ofNullable(mongo.findOne(query(daPessoa(usuarioId, id)), Lancamento.class));
     }
 
+    /** Grava os campos editáveis e devolve o lançamento atualizado, ou null se ele não for mais do usuário. */
+    public Lancamento atualizar(Lancamento lancamento) {
+        var mudanca = new Update().set("descricao", lancamento.getDescricao())
+                .set("valor", new Decimal128(lancamento.getValor())).set("data", lancamento.getData())
+                .set("contaId", new ObjectId(lancamento.getContaId()))
+                .set("categoriaId", new ObjectId(lancamento.getCategoriaId()))
+                .set("pago", lancamento.isPago()).set("observacao", lancamento.getObservacao())
+                .set("atualizadoEm", lancamento.getAtualizadoEm());
+        return mongo.findAndModify(query(daPessoa(lancamento.getUsuarioId(), lancamento.getId())), mudanca,
+                FindAndModifyOptions.options().returnNew(true), Lancamento.class);
+    }
+
+    /** Remove os lançamentos do usuário com o mesmo transferenciaId (os dois lados, RN10) e devolve quantos. */
+    public long removerPar(String usuarioId, String transferenciaId) {
+        return mongo.remove(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("transferenciaId").is(new ObjectId(transferenciaId))), Lancamento.class).getDeletedCount();
+    }
+
+    public boolean remover(String usuarioId, String id) {
+        return mongo.remove(query(daPessoa(usuarioId, id)), Lancamento.class).getDeletedCount() == 1;
+    }
+
     /** Marca como pago e, se vier, troca a data. Devolve o lançamento atualizado, ou null se não for do usuário. */
     public Lancamento marcarPago(String usuarioId, String id, String data, Instant agora) {
         var mudanca = new Update().set("pago", true).set("atualizadoEm", agora);

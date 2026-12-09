@@ -17,6 +17,8 @@ public class Lancamento extends DocumentoComDono {
     private String contaId;
     @Field(targetType = FieldType.OBJECT_ID)
     private String categoriaId;
+    @Field(targetType = FieldType.OBJECT_ID)
+    private String transferenciaId;
     private TipoLancamento tipo;
     private String descricao;
     @Field(targetType = FieldType.DECIMAL128)
@@ -39,6 +41,15 @@ public class Lancamento extends DocumentoComDono {
 
     public void setCategoriaId(String categoriaId) {
         this.categoriaId = categoriaId;
+    }
+
+    /** Liga os dois lados de uma transferência (seção 5.2); nulo nos lançamentos comuns. */
+    public String getTransferenciaId() {
+        return transferenciaId;
+    }
+
+    public void setTransferenciaId(String transferenciaId) {
+        this.transferenciaId = transferenciaId;
     }
 
     public TipoLancamento getTipo() {

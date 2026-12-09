@@ -323,11 +323,7 @@ class ListagemDeLancamentosIT {
     }
 
     private List<String> erros(HttpResponse<String> resposta) throws Exception {
-        var problema = json.readTree(resposta.body());
-        assertThat(problema.path("type").asString()).isEqualTo("https://minhagrana.dev/erros/dados-inválidos");
-        var campos = new ArrayList<String>();
-        problema.path("erros").forEach(erro -> campos.add(erro.path("campo").asString()));
-        return campos;
+        return api().camposComErro(resposta);
     }
 
     private static List<String> totais(JsonNode pagina) {
@@ -382,20 +378,10 @@ class ListagemDeLancamentosIT {
     }
 
     private String conta(Pessoa pessoa, String nome) throws Exception {
-        var resposta = api().requisicao("POST", "/api/v1/contas", pessoa.access(), """
-                {"nome":"%s","tipo":"CORRENTE","saldoInicial":0}
-                """.formatted(nome));
-        assertThat(resposta.statusCode()).isEqualTo(201);
-        return json.readTree(resposta.body()).path("id").asString();
+        return api().criarConta(pessoa, nome, "0");
     }
 
     private String categoria(Pessoa pessoa, String tipo, String nome) throws Exception {
-        var resposta = api().requisicao("GET", "/api/v1/categorias?tipo=" + tipo, pessoa.access(), null);
-        for (JsonNode categoria : json.readTree(resposta.body())) {
-            if (categoria.path("nome").asString().equals(nome)) {
-                return categoria.path("id").asString();
-            }
-        }
-        throw new AssertionError("Categoria padrão " + nome + " não encontrada");
+        return api().categoriaPadrao(pessoa, tipo, nome);
     }
 }

@@ -19,6 +19,7 @@ import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -41,10 +42,11 @@ class LancamentoServiceTest {
     private static final String LANCAMENTO = "665f1c2a9b1e8a3d4c5b6a71";
 
     private final LancamentoRepository repositorio = mock(LancamentoRepository.class);
+    private final TransacoesMongo transacoes = mock(TransacoesMongo.class);
     private final ContaService contas = mock(ContaService.class);
     private final CategoriaService categorias = mock(CategoriaService.class);
     private final LancamentoService servico = new LancamentoService(repositorio, contas, categorias,
-            Clock.fixed(AGORA, ZoneOffset.UTC));
+            transacoes, Clock.fixed(AGORA, ZoneOffset.UTC));
 
     private static NovoLancamento despesa(boolean pago) {
         return new NovoLancamento(TipoLancamento.DESPESA, "  Mercado do mês ", new BigDecimal("452.37"),
