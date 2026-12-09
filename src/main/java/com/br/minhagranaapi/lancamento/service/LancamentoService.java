@@ -7,12 +7,14 @@ import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
 import com.br.minhagranaapi.lancamento.domain.Totais;
 import com.br.minhagranaapi.lancamento.repository.LancamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
+import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -39,25 +41,23 @@ public class LancamentoService {
     private final LancamentoRepository lancamentos;
     private final ContaService contas;
     private final CategoriaService categorias;
+    private final TransacoesMongo transacoes;
     private final Clock relogio;
 
     public LancamentoService(LancamentoRepository lancamentos, ContaService contas, CategoriaService categorias,
-            Clock relogio) {
+            TransacoesMongo transacoes, Clock relogio) {
         this.lancamentos = lancamentos;
         this.contas = contas;
         this.categorias = categorias;
+        this.transacoes = transacoes;
         this.relogio = relogio;
     }
 
     public LancamentoDetalhado criar(String usuarioId, NovoLancamento dados) {
         var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
         var conta = contas.exigirContaQueAceitaLancamentos(usuarioId, dados.contaId());
-        if (!categoria.isAtiva()) {
-            throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
-        }
-        if (!categoria.getTipo().name().equals(dados.tipo().name())) {
-            throw new RegraDeNegocioException("O tipo da categoria deve ser igual ao do lançamento.");
-        }
+        exigirAtiva(categoria.isAtiva());
+        exigirMesmoTipo(categoria.getTipo().name(), dados.tipo());
         if (dados.parcelas() != null) {
             // Decisão P3 do MG-57: o parcelamento (RN11) chega no MG-73, que remove este 422.
             throw new RegraDeNegocioException("Parcelamento ainda não disponível");
@@ -79,6 +79,65 @@ public class LancamentoService {
         var criado = lancamentos.inserir(lancamento);
         return new LancamentoDetalhado(criado, new Referencia(conta.getId(), conta.getNome()),
                 new Referencia(categoria.getId(), categoria.getNome()));
+    }
+
+    /**
+     * Edita os campos obrigatórios do lançamento (HU-12). Confere lançamento, categoria e conta do usuário antes das
+     * regras (RNF02). O saldo das contas envolvidas é recalculado pela agregação, inclusive na troca de conta (RN04).
+     */
+    public LancamentoDetalhado editar(String usuarioId, String id, EdicaoDeLancamento dados) {
+        var lancamento = exigirLancamento(usuarioId, id);
+        var categoria = categorias.exigirVisivel(usuarioId, dados.categoriaId());
+        var conta = contas.exigirConta(usuarioId, dados.contaId());
+        if (lancamento.getTipo() == TipoLancamento.TRANSFERENCIA_SAIDA
+                || lancamento.getTipo() == TipoLancamento.TRANSFERENCIA_ENTRADA) {
+            throw new RegraDeNegocioException("Lados de transferência não são editados por aqui.");
+        }
+        // Decisões D2 e D3 do MG-65: só a troca para conta arquivada ou categoria desativada é barrada.
+        if (!conta.getId().equals(lancamento.getContaId()) && conta.isArquivada()) {
+            throw new RegraDeNegocioException("A conta está arquivada e não aceita lançamentos.");
+        }
+        if (!categoria.getId().equals(lancamento.getCategoriaId())) {
+            exigirAtiva(categoria.isAtiva());
+        }
+        exigirMesmoTipo(categoria.getTipo().name(), lancamento.getTipo());
+
+        lancamento.setDescricao(dados.descricao().strip());
+        lancamento.setValor(dados.valor().setScale(2, RoundingMode.HALF_EVEN));
+        lancamento.setData(dados.data().toString());
+        lancamento.setContaId(conta.getId());
+        lancamento.setCategoriaId(categoria.getId());
+        if (dados.pago() != null) {
+            lancamento.setPago(dados.pago());
+        }
+        if (dados.observacaoInformada()) {
+            lancamento.setObservacao(dados.observacao());
+        }
+        lancamento.setAtualizadoEm(relogio.instant().truncatedTo(ChronoUnit.MILLIS));
+        var editado = lancamentos.atualizar(lancamento);
+        if (editado == null) {
+            throw naoEncontrado();
+        }
+        return new LancamentoDetalhado(editado, new Referencia(conta.getId(), conta.getNome()),
+                new Referencia(categoria.getId(), categoria.getNome()));
+    }
+
+    /**
+     * Exclui o lançamento do usuário. Um lado de transferência exclui os dois lançamentos do mesmo transferenciaId
+     * numa transação, e o saldo das duas contas se ajusta pela agregação (RN10, decisão D7 do MG-65).
+     */
+    public void excluir(String usuarioId, String id) {
+        var lancamento = exigirLancamento(usuarioId, id);
+        var removidos = lancamento.getTransferenciaId() == null
+                ? (lancamentos.remover(usuarioId, id) ? 1L : 0L)
+                : transacoes.executar(() -> lancamentos.removerPar(usuarioId, lancamento.getTransferenciaId()));
+        if (removidos == 0) {
+            throw naoEncontrado();
+        }
+    }
+
+    public LancamentoDetalhado detalharLancamento(String usuarioId, String id) {
+        return detalhar(usuarioId, exigirLancamento(usuarioId, id));
     }
 
     /** Lançamento do usuário; 404 se não existir ou for de outro (RN05). */
@@ -148,6 +207,20 @@ public class LancamentoService {
             categoria = new Referencia(encontrada.getId(), encontrada.getNome());
         }
         return new LancamentoDetalhado(lancamento, new Referencia(conta.getId(), conta.getNome()), categoria);
+    }
+
+    /** Categoria desativada não recebe lançamentos (decisão P2 do MG-57 e D3 do MG-65). */
+    private static void exigirAtiva(boolean ativa) {
+        if (!ativa) {
+            throw new RegraDeNegocioException("A categoria está desativada e não aceita lançamentos.");
+        }
+    }
+
+    /** RN09: o tipo da categoria (RECEITA/DESPESA) deve ser igual ao do lançamento. */
+    private static void exigirMesmoTipo(String tipoDaCategoria, TipoLancamento tipoDoLancamento) {
+        if (!tipoDaCategoria.equals(tipoDoLancamento.name())) {
+            throw new RegraDeNegocioException("O tipo da categoria deve ser igual ao do lançamento.");
+        }
     }
 
     private static RecursoNaoEncontradoException naoEncontrado() {
