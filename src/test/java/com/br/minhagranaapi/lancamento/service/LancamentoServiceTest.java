@@ -225,17 +225,6 @@ class LancamentoServiceTest {
     }
 
     @Test
-    void parcelamentoAindaNaoDisponivelDa422P3() {
-        cenarioValido();
-
-        assertThatThrownBy(() -> servico.criar(USUARIO, new NovoLancamento(TipoLancamento.DESPESA, "TV",
-                new BigDecimal("1200"), LocalDate.of(2026, 12, 1), CONTA, CATEGORIA, true, null, 2)))
-                .isInstanceOf(RegraDeNegocioException.class)
-                .hasMessage("Parcelamento ainda não disponível");
-        verify(repositorio, never()).inserir(any());
-    }
-
-    @Test
     void pagarComDataSubstituiADataDoLancamentoP1() {
         var pago = new Lancamento();
         pago.setId(LANCAMENTO);

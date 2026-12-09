@@ -93,15 +93,15 @@ public class LancamentoController {
         return LancamentoResponse.de(lancamentos.detalharLancamento(jwt.getSubject(), id));
     }
 
-    /** Sem parcelas antes do MG-73, qualquer escopo válido exclui só o lançamento indicado (decisão D6 do MG-65). */
+    /** O escopo vale para parcelas; em lançamento sem parcelamento, qualquer escopo válido exclui só ele (D6 do MG-65). */
     @DeleteMapping("/{id}")
-    @Operation(operationId = "excluirLancamento", summary = "Excluir lançamento", description = "História: HU-12.")
+    @Operation(operationId = "excluirLancamento", summary = "Excluir lançamento", description = "História: HU-12, HU-14.")
     @ApiResponse(responseCode = "204", description = "Lançamento excluído.")
     @ApiResponse(responseCode = "400", description = "Escopo fora de ESTA, FUTURAS ou TODAS.")
     @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
     public ResponseEntity<Void> excluir(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = ID) @PathVariable String id, @ParameterObject @Valid ExclusaoRequest consulta) {
-        lancamentos.excluir(jwt.getSubject(), id);
+        lancamentos.excluir(jwt.getSubject(), id, consulta.escopo());
         return ResponseEntity.noContent().build();
     }
 

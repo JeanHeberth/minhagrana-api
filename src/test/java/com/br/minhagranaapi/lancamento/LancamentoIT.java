@@ -256,20 +256,14 @@ class LancamentoIT {
     }
 
     @Test
-    @DisplayName("MG-57 / TS-011 parcelas de 2 a 48 respondem 422 até o MG-73; fora disso 400 no campo parcelas (P3)")
-    void parcelamentoAindaNaoDisponivel() throws Exception {
+    @DisplayName("MG-57 / TS-011 parcelas fora de 2 a 48 respondem 400 no campo parcelas (ajustado no MG-73, sem o 422 da P3)")
+    void parcelasForaDoIntervaloRespondem400() throws Exception {
         var pessoa = cadastrarEEntrar();
         var conta = criarConta(pessoa, "Nubank", "0");
         var compras = categoriaPadrao(pessoa, "DESPESA", "Compras");
         var corpo = "{\"tipo\":\"DESPESA\",\"descricao\":\"TV\",\"valor\":1200,\"data\":\"2026-12-01\","
                 + "\"contaId\":\"" + conta + "\",\"categoriaId\":\"" + compras + "\",\"parcelas\":%s}";
 
-        for (var parcelas : new String[] {"2", "48"}) {
-            var resposta = requisicao("POST", LANCAMENTOS, pessoa.access(), corpo.formatted(parcelas));
-            assertThat(resposta.statusCode()).as(parcelas).isEqualTo(422);
-            assertThat(json.readTree(resposta.body()).path("detail").asString())
-                    .isEqualTo("Parcelamento ainda não disponível");
-        }
         for (var parcelas : new String[] {"1", "49", "0", "-2"}) {
             var resposta = requisicao("POST", LANCAMENTOS, pessoa.access(), corpo.formatted(parcelas));
             assertThat(resposta.statusCode()).as(parcelas).isEqualTo(400);
