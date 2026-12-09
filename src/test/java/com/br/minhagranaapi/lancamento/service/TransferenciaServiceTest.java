@@ -3,6 +3,7 @@ package com.br.minhagranaapi.lancamento.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,7 +45,7 @@ class TransferenciaServiceTest {
     private void cenario(boolean origemArquivada, boolean destinoArquivada) {
         when(contas.exigirConta(USUARIO, NUBANK)).thenReturn(conta(NUBANK, "Nubank", origemArquivada));
         when(contas.exigirConta(USUARIO, INTER)).thenReturn(conta(INTER, "Inter", destinoArquivada));
-        when(transacoes.executar(any())).thenAnswer(chamada -> ((Supplier<Object>) chamada.getArgument(0)).get());
+        doAnswer(chamada -> ((Supplier<Object>) chamada.getArgument(0)).get()).when(transacoes).executar(any());
         when(repositorio.inserir(any(Lancamento.class))).thenAnswer(chamada -> {
             Lancamento novo = chamada.getArgument(0);
             novo.setId("665f1c2a9b1e8a3d4c5b6a7" + gravados.size());
@@ -121,7 +122,7 @@ class TransferenciaServiceTest {
         cenario(true, true);
 
         assertThatThrownBy(() -> servico.criar(USUARIO, dados(NUBANK, NUBANK, null)))
-                .isInstanceOf(RegraDeNegocioException.class).hasMessageContaining("mesma conta");
+                .isInstanceOf(RegraDeNegocioException.class).hasMessageContaining("diferentes");
     }
 
     @Test
