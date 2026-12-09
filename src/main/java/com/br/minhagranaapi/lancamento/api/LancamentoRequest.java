@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /** Corpo do POST /lancamentos (LancamentoRequest no contrato). */
 public record LancamentoRequest(
@@ -44,6 +45,7 @@ public record LancamentoRequest(
         String observacao,
 
         @Schema(minimum = "2", maximum = "48", description = "Só na criação. Gera N lançamentos mensais (RN11).")
+        @JsonDeserialize(using = ParcelasDeserializer.class)
         @Min(value = 2, message = "deve estar entre 2 e 48")
         @Max(value = 48, message = "deve estar entre 2 e 48")
         Integer parcelas) {
