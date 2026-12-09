@@ -37,22 +37,21 @@ As tags `develop` e `latest` acompanham as publicações de `develop` e `main`,
 respectivamente. Use a tag por commit para fixar a versão do smoke. Para fixar
 o conteúdo exato da imagem, use o digest publicado pelo GHCR.
 
-Um pacote novo no GHCR começa privado, mesmo quando o repositório da API é
-público. Para consumi-lo no CI do frontend, um administrador do pacote pode
-conceder acesso de leitura ao repositório `minhagrana-web` em **Manage Actions
-access**. No job do frontend, configure `permissions: packages: read` (além de
-`contents: read` para checkout), passe o `GITHUB_TOKEN` ao ambiente do passo
-de login e execute:
+O pacote é público: o `docker pull` é anônimo e não exige login, token nem
+permissão extra no repositório consumidor.
 
 ```bash
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-docker pull "ghcr.io/jeanheberth/minhagrana-api:${API_IMAGE_TAG}"
+docker pull ghcr.io/jeanheberth/minhagrana-api:sha-<12-primeiros-caracteres-do-commit>
+docker pull ghcr.io/jeanheberth/minhagrana-api:develop
 ```
 
-Defina `GHCR_TOKEN` como `${{ secrets.GITHUB_TOKEN }}` e `API_IMAGE_TAG` como a
-tag escolhida. Se o pacote for tornado público, o `docker pull` funciona sem
-login. Após iniciar o container com a configuração do ambiente de teste,
-verifique `/actuator/health` na porta `8089`.
+A imagem tem apenas a plataforma `linux/amd64`. Em Apple Silicon ela roda por
+emulação; use `--platform linux/amd64` no `docker pull` e no `docker run`.
+
+A imagem não contém `.env`, chaves, senhas nem tokens. Toda a configuração
+entra em tempo de execução por variáveis de ambiente. Após iniciar o container
+com a configuração do ambiente de teste, verifique `/actuator/health` na porta
+`8089`.
 
 ### Sessão JWT
 
