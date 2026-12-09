@@ -68,7 +68,7 @@ public class LancamentoRepository {
     /** Remove as parcelas do grupo com número a partir de {@code aPartirDoNumero} e devolve quantas (MG-73). */
     public long removerParcelas(String usuarioId, String parcelamentoId, int aPartirDoNumero) {
         return mongo.remove(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
-                .and("parcelamento.id").is(new ObjectId(parcelamentoId))
+                .and("parcelamento.grupoId").is(new ObjectId(parcelamentoId))
                 .and("parcelamento.numero").gte(aPartirDoNumero)), Lancamento.class).getDeletedCount();
     }
 

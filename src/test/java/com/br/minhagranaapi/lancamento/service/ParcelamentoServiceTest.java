@@ -100,7 +100,7 @@ class ParcelamentoServiceTest {
         assertThat(parcelas).extracting(Lancamento::getDescricao)
                 .containsExactly("Compra (1/3)", "Compra (2/3)", "Compra (3/3)");
         assertThat(parcelas).extracting(Lancamento::getData).containsExactly("2026-12-10", "2027-01-10", "2027-02-10");
-        var grupo = parcelas.get(0).getParcelamento().id();
+        var grupo = parcelas.get(0).getParcelamento().grupoId();
         assertThat(parcelas).extracting(Lancamento::getParcelamento)
                 .containsExactly(new Parcelamento(grupo, 1, 3), new Parcelamento(grupo, 2, 3),
                         new Parcelamento(grupo, 3, 3));
