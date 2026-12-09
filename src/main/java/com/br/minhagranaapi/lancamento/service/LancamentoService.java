@@ -2,6 +2,7 @@ package com.br.minhagranaapi.lancamento.service;
 
 import com.br.minhagranaapi.categoria.service.CategoriaService;
 import com.br.minhagranaapi.conta.service.ContaService;
+import com.br.minhagranaapi.lancamento.domain.EscopoDaExclusao;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
@@ -127,6 +128,10 @@ public class LancamentoService {
      * numa transação, e o saldo das duas contas se ajusta pela agregação (RN10, decisão D7 do MG-65).
      */
     public void excluir(String usuarioId, String id) {
+        excluir(usuarioId, id, EscopoDaExclusao.ESTA);
+    }
+
+    public void excluir(String usuarioId, String id, EscopoDaExclusao escopo) {
         var lancamento = exigirLancamento(usuarioId, id);
         var removidos = lancamento.getTransferenciaId() == null
                 ? (lancamentos.remover(usuarioId, id) ? 1L : 0L)

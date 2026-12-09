@@ -19,6 +19,7 @@ public class Lancamento extends DocumentoComDono {
     private String categoriaId;
     @Field(targetType = FieldType.OBJECT_ID)
     private String transferenciaId;
+    private Parcelamento parcelamento;
     private TipoLancamento tipo;
     private String descricao;
     @Field(targetType = FieldType.DECIMAL128)
@@ -50,6 +51,15 @@ public class Lancamento extends DocumentoComDono {
 
     public void setTransferenciaId(String transferenciaId) {
         this.transferenciaId = transferenciaId;
+    }
+
+    /** Agrupador lógico das parcelas de uma compra parcelada (seção 5.2); nulo no lançamento à vista. */
+    public Parcelamento getParcelamento() {
+        return parcelamento;
+    }
+
+    public void setParcelamento(Parcelamento parcelamento) {
+        this.parcelamento = parcelamento;
     }
 
     public TipoLancamento getTipo() {

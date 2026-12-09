@@ -39,6 +39,10 @@ public class LancamentoRepository {
         return mongo.insert(lancamento);
     }
 
+    public List<Lancamento> inserirTodos(List<Lancamento> lancamentos) {
+        return List.copyOf(mongo.insertAll(lancamentos));
+    }
+
     public Optional<Lancamento> buscar(String usuarioId, String id) {
         return Optional.ofNullable(mongo.findOne(query(daPessoa(usuarioId, id)), Lancamento.class));
     }
@@ -59,6 +63,13 @@ public class LancamentoRepository {
     public long removerPar(String usuarioId, String transferenciaId) {
         return mongo.remove(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
                 .and("transferenciaId").is(new ObjectId(transferenciaId))), Lancamento.class).getDeletedCount();
+    }
+
+    /** Remove as parcelas do grupo com número a partir de {@code aPartirDoNumero} e devolve quantas (MG-73). */
+    public long removerParcelas(String usuarioId, String parcelamentoId, int aPartirDoNumero) {
+        return mongo.remove(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("parcelamento.id").is(new ObjectId(parcelamentoId))
+                .and("parcelamento.numero").gte(aPartirDoNumero)), Lancamento.class).getDeletedCount();
     }
 
     public boolean remover(String usuarioId, String id) {

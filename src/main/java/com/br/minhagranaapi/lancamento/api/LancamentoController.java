@@ -101,7 +101,7 @@ public class LancamentoController {
     @ApiResponse(responseCode = "404", description = "Lançamento não existe ou é de outro usuário (RN05).")
     public ResponseEntity<Void> excluir(@AuthenticationPrincipal Jwt jwt,
             @Parameter(description = ID) @PathVariable String id, @ParameterObject @Valid ExclusaoRequest consulta) {
-        lancamentos.excluir(jwt.getSubject(), id);
+        lancamentos.excluir(jwt.getSubject(), id, consulta.escopo());
         return ResponseEntity.noContent().build();
     }
 
