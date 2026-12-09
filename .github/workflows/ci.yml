@@ -12,14 +12,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       # Testes unitários e de integração (Testcontainers sobe o MongoDB 8 em replica set) + JaCoCo.
       # O ContratoOpenApiIT compara o OpenAPI gerado com minhagrana-openapi.yaml e falha se houver
@@ -29,10 +29,74 @@ jobs:
 
       - name: Relatório de cobertura
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: jacoco
           path: build/reports/jacoco/test/html
 
       - name: Imagem Docker
-        run: docker build -t minhagrana-api:${{ github.sha }} .
+        run: docker build -t "minhagrana-api:${GITHUB_SHA}" .
+
+  publish:
+    name: Publicar imagem no GHCR
+    needs: build
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: ghcr-${{ github.ref }}
+    env:
+      IMAGE: ghcr.io/jeanheberth/minhagrana-api
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolver tags e verificar versão já publicada
+        id: image
+        shell: bash
+        run: |
+          version="${IMAGE}:sha-${GITHUB_SHA:0:12}"
+          alias=develop
+          if [[ "$GITHUB_REF_NAME" == main ]]; then
+            alias=latest
+          fi
+          printf 'version=%s\nalias=%s:%s\n' "$version" "$IMAGE" "$alias" >> "$GITHUB_OUTPUT"
+
+          if result=$(docker buildx imagetools inspect "$version" 2>&1); then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$result" == *'not found'* || "$result" == *'MANIFEST_UNKNOWN'* ]]; then
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          else
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+
+      - name: Publicar versão
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Atualizar tag do branch
+        env:
+          VERSION: ${{ steps.image.outputs.version }}
+          ALIAS: ${{ steps.image.outputs.alias }}
+        run: docker buildx imagetools create --tag "$ALIAS" "$VERSION"
