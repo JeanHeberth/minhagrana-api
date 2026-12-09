@@ -20,9 +20,11 @@ public class DataRn14Validator implements ConstraintValidator<DataRn14, LocalDat
 
     @Override
     public boolean isValid(LocalDate data, ConstraintValidatorContext contexto) {
-        if (data == null) {
-            return true;
-        }
+        return data == null || dentroDoLimite(data, relogio);
+    }
+
+    /** Usado também pelo parcelamento, que confere a data de cada parcela (MG-73). */
+    public static boolean dentroDoLimite(LocalDate data, Clock relogio) {
         var hoje = LocalDate.now(relogio.withZone(FUSO));
         return !data.isBefore(INICIO) && !data.isAfter(hoje.plusYears(5));
     }

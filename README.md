@@ -29,6 +29,31 @@ MONGODB_URI='mongodb://localhost:27018/minhagrana?directConnection=true' ./gradl
 
 O contrato de referência (design first) é [minhagrana-openapi.yaml](minhagrana-openapi.yaml).
 
+### Imagem da API para o CI do frontend
+
+Após o job `build` passar em um push para `develop` ou `main`, o CI publica
+`ghcr.io/jeanheberth/minhagrana-api:sha-<12-primeiros-caracteres-do-commit>`.
+As tags `develop` e `latest` acompanham as publicações de `develop` e `main`,
+respectivamente. Use a tag por commit para fixar a versão do smoke. Para fixar
+o conteúdo exato da imagem, use o digest publicado pelo GHCR.
+
+Um pacote novo no GHCR começa privado, mesmo quando o repositório da API é
+público. Para consumi-lo no CI do frontend, um administrador do pacote pode
+conceder acesso de leitura ao repositório `minhagrana-web` em **Manage Actions
+access**. No job do frontend, configure `permissions: packages: read` (além de
+`contents: read` para checkout), passe o `GITHUB_TOKEN` ao ambiente do passo
+de login e execute:
+
+```bash
+printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+docker pull "ghcr.io/jeanheberth/minhagrana-api:${API_IMAGE_TAG}"
+```
+
+Defina `GHCR_TOKEN` como `${{ secrets.GITHUB_TOKEN }}` e `API_IMAGE_TAG` como a
+tag escolhida. Se o pacote for tornado público, o `docker pull` funciona sem
+login. Após iniciar o container com a configuração do ambiente de teste,
+verifique `/actuator/health` na porta `8089`.
+
 ### Sessão JWT
 
 Configure `JWT_CHAVE_RSA_PRIVADA` no ambiente da API com uma chave RSA de pelo menos 2048 bits

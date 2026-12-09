@@ -1,10 +1,14 @@
 package com.br.minhagranaapi.lancamento.service;
 
+import com.br.minhagranaapi.categoria.domain.Categoria;
 import com.br.minhagranaapi.categoria.service.CategoriaService;
+import com.br.minhagranaapi.conta.domain.Conta;
 import com.br.minhagranaapi.conta.service.ContaService;
+import com.br.minhagranaapi.lancamento.domain.EscopoDaExclusao;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.LancamentoDetalhado;
 import com.br.minhagranaapi.lancamento.domain.Ordenacao;
+import com.br.minhagranaapi.lancamento.domain.Parcelamento;
 import com.br.minhagranaapi.lancamento.domain.PeriodoEFiltros;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
 import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
@@ -15,12 +19,16 @@ import com.br.minhagranaapi.shared.erro.CamposInvalidosException.CampoInvalido;
 import com.br.minhagranaapi.shared.erro.RecursoNaoEncontradoException;
 import com.br.minhagranaapi.shared.erro.RegraDeNegocioException;
 import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
+import com.br.minhagranaapi.shared.validacao.DataRn14Validator;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -37,6 +45,7 @@ public class LancamentoService {
 
     /** Fuso do "mês atual" da API (parâmetro Mes do contrato). */
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+    private static final int LIMITE_DA_DESCRICAO = 120;
 
     private final LancamentoRepository lancamentos;
     private final ContaService contas;
@@ -58,12 +67,18 @@ public class LancamentoService {
         var conta = contas.exigirContaQueAceitaLancamentos(usuarioId, dados.contaId());
         exigirAtiva(categoria.isAtiva());
         exigirMesmoTipo(categoria.getTipo().name(), dados.tipo());
-        if (dados.parcelas() != null) {
-            // Decisão P3 do MG-57: o parcelamento (RN11) chega no MG-73, que remove este 422.
-            throw new RegraDeNegocioException("Parcelamento ainda não disponível");
-        }
-
         var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
+        if (dados.parcelas() != null) {
+            return criarParcelas(usuarioId, dados, conta, categoria, agora);
+        }
+        var lancamento = novo(usuarioId, dados, conta, categoria, agora);
+        var criado = lancamentos.inserir(lancamento);
+        return new LancamentoDetalhado(criado, new Referencia(conta.getId(), conta.getNome()),
+                new Referencia(categoria.getId(), categoria.getNome()));
+    }
+
+    private static Lancamento novo(String usuarioId, NovoLancamento dados, Conta conta, Categoria categoria,
+            Instant agora) {
         var lancamento = new Lancamento();
         lancamento.setUsuarioId(usuarioId);
         lancamento.setContaId(conta.getId());
@@ -76,9 +91,53 @@ public class LancamentoService {
         lancamento.setObservacao(dados.observacao());
         lancamento.setCriadoEm(agora);
         lancamento.setAtualizadoEm(agora);
-        var criado = lancamentos.inserir(lancamento);
-        return new LancamentoDetalhado(criado, new Referencia(conta.getId(), conta.getNome()),
+        return lancamento;
+    }
+
+    /**
+     * Parcelamento (RN11): o valor é o total, dividido em parcelas truncadas em centavos, com o resto na última. A
+     * parcela i vence D + (i-1) meses, sempre a partir de D (último dia do mês quando o dia não existe), e a RN14 vale
+     * para todas. Só a primeira parcela segue o pago enviado. Tudo ou nada, numa transação; devolve a primeira.
+     */
+    private LancamentoDetalhado criarParcelas(String usuarioId, NovoLancamento dados, Conta conta,
+            Categoria categoria, Instant agora) {
+        var total = dados.parcelas();
+        var descricao = dados.descricao().strip();
+        var valor = dados.valor().setScale(2, RoundingMode.HALF_EVEN);
+        var erros = new ArrayList<CampoInvalido>();
+        if (!DataRn14Validator.dentroDoLimite(dados.data(), relogio)
+                || !DataRn14Validator.dentroDoLimite(dados.data().plusMonths(total - 1L), relogio)) {
+            erros.add(new CampoInvalido("data", "todas as parcelas devem estar entre 2000-01-01 e hoje + 5 anos"));
+        }
+        if (valor.movePointRight(2).compareTo(BigDecimal.valueOf(total)) < 0) {
+            erros.add(new CampoInvalido("valor", "deve render ao menos 0,01 por parcela"));
+        }
+        if (descricao.length() + sufixo(total, total).length() > LIMITE_DA_DESCRICAO) {
+            erros.add(new CampoInvalido("descricao", "com o sufixo da parcela, deve ter no máximo 120 caracteres"));
+        }
+        if (!erros.isEmpty()) {
+            throw new CamposInvalidosException(erros);
+        }
+
+        var base = valor.divide(BigDecimal.valueOf(total), 2, RoundingMode.DOWN);
+        var grupo = new ObjectId().toHexString();
+        var parcelas = new ArrayList<Lancamento>(total);
+        for (var numero = 1; numero <= total; numero++) {
+            var parcela = novo(usuarioId, dados, conta, categoria, agora);
+            parcela.setDescricao(descricao + sufixo(numero, total));
+            parcela.setValor(numero == total ? valor.subtract(base.multiply(BigDecimal.valueOf(total - 1L))) : base);
+            parcela.setData(dados.data().plusMonths(numero - 1L).toString());
+            parcela.setPago(numero == 1 && dados.pago());
+            parcela.setParcelamento(new Parcelamento(grupo, numero, total));
+            parcelas.add(parcela);
+        }
+        var criadas = transacoes.executar(() -> lancamentos.inserirTodos(parcelas));
+        return new LancamentoDetalhado(criadas.get(0), new Referencia(conta.getId(), conta.getNome()),
                 new Referencia(categoria.getId(), categoria.getNome()));
+    }
+
+    private static String sufixo(int numero, int total) {
+        return " (" + numero + "/" + total + ")";
     }
 
     /**
@@ -127,13 +186,27 @@ public class LancamentoService {
      * numa transação, e o saldo das duas contas se ajusta pela agregação (RN10, decisão D7 do MG-65).
      */
     public void excluir(String usuarioId, String id) {
+        excluir(usuarioId, id, EscopoDaExclusao.ESTA);
+    }
+
+    public void excluir(String usuarioId, String id, EscopoDaExclusao escopo) {
         var lancamento = exigirLancamento(usuarioId, id);
-        var removidos = lancamento.getTransferenciaId() == null
-                ? (lancamentos.remover(usuarioId, id) ? 1L : 0L)
-                : transacoes.executar(() -> lancamentos.removerPar(usuarioId, lancamento.getTransferenciaId()));
+        var removidos = lancamento.getTransferenciaId() != null
+                ? transacoes.executar(() -> lancamentos.removerPar(usuarioId, lancamento.getTransferenciaId()))
+                : removerComEscopo(usuarioId, lancamento, escopo);
         if (removidos == 0) {
             throw naoEncontrado();
         }
+    }
+
+    /** ESTA (padrão e único escopo fora de parcelas) remove um; FUTURAS, do número da parcela em diante; TODAS, o grupo. */
+    private long removerComEscopo(String usuarioId, Lancamento lancamento, EscopoDaExclusao escopo) {
+        var parcelamento = lancamento.getParcelamento();
+        if (parcelamento == null || escopo == null || escopo == EscopoDaExclusao.ESTA) {
+            return lancamentos.remover(usuarioId, lancamento.getId()) ? 1L : 0L;
+        }
+        var aPartirDe = escopo == EscopoDaExclusao.FUTURAS ? parcelamento.numero() : 0;
+        return transacoes.executar(() -> lancamentos.removerParcelas(usuarioId, parcelamento.grupoId(), aPartirDe));
     }
 
     public LancamentoDetalhado detalharLancamento(String usuarioId, String id) {

@@ -840,7 +840,9 @@ paths:
         - Lançamentos
       summary: Excluir lançamento
       operationId: excluirLancamento
-      description: 'Excluir um lado de transferência exclui o par (RN10).
+      description: 'Excluir um lado de transferência exclui o par (RN10). Numa parcela, ESTA exclui só ela, FUTURAS
+        exclui as do mesmo parcelamento com número maior ou igual ao dela e TODAS exclui as que restam do parcelamento
+        (MG-73).
 
 
         História: HU-12, HU-14.'
@@ -1762,7 +1764,7 @@ components:
           type: integer
           minimum: 2
           maximum: 48
-          description: Só na criação. Gera N lançamentos mensais (RN11).
+          description: Só na criação. Gera N lançamentos mensais (RN11); valor é o total, com os centavos restantes na última parcela, e só a primeira parcela segue o pago enviado.
     LancamentoUpdateRequest:
       type: object
       required:
