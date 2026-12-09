@@ -36,6 +36,7 @@ minhagrana:
       contas: /contas
       categorias: /categorias
       lancamentos: /lancamentos
+      transferencias: /transferencias
   auth:
     chave-rsa-privada: ${JWT_CHAVE_RSA_PRIVADA:}
     cookie-seguro: ${AUTH_COOKIE_SEGURO:true}
