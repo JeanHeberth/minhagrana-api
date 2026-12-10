@@ -4,19 +4,29 @@ Backend do MinhaGrana: Java 21, Spring Boot 4.2, MongoDB 8 (replica set), Mongoc
 
 ## Rodar localmente
 
+Para rodar a API e as dependências em containers, use `docker compose up -d --build`.
+O Compose configura `MONGO_URI_NUVEM` como `mongodb://mongo:27017`, o endereço do replica set local na rede do Compose.
+
+O `application.yaml` acrescenta `/minha-granaDB?retryWrites=true&w=majority` a `MONGO_URI_NUVEM`.
+Informe nessa variável só a URI base, sem barra final, nome do banco ou parâmetros de consulta.
+
+Para rodar a API no host com o MongoDB local do Compose, use `SPRING_MONGODB_URI` com a URI completa.
+Essa opção sobrescreve a propriedade do Spring mesmo que `MONGO_URI_NUVEM` esteja definida no ambiente.
+O parâmetro `directConnection=true` mantém a conexão na porta publicada, pois o replica set anuncia `mongo:27017` na rede interna do Compose.
+
 ```bash
-docker compose up -d mongo mongo-express mailpit   # dependências
-./gradlew bootRun                                   # API em http://localhost:8089
+docker compose up -d --wait mongo
+SPRING_MONGODB_URI='mongodb://localhost:27017/minha-granaDB?directConnection=true&retryWrites=true&w=majority' ./gradlew bootRun
 ```
 
-Ou tudo em containers: `docker compose up -d --build`.
-
-Se a porta 27017 já estiver ocupada (outro MongoDB na máquina), suba em outra porta e aponte a API para ela:
+Se a porta 27017 estiver ocupada, use a porta alternativa nos dois comandos.
 
 ```bash
-MONGO_PORT=27018 docker compose up -d mongo
-MONGODB_URI='mongodb://localhost:27018/minhagrana?directConnection=true' ./gradlew bootRun
+MONGO_PORT=27018 docker compose up -d --wait mongo
+SPRING_MONGODB_URI='mongodb://localhost:27018/minha-granaDB?directConnection=true&retryWrites=true&w=majority' ./gradlew bootRun
 ```
+
+Para usar a interface do MongoDB e testar o envio de e-mails, acrescente `mongo-express mailpit` ao comando do Compose.
 
 | Endereço | O quê |
 |---|---|
