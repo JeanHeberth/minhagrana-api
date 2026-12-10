@@ -4,19 +4,29 @@ Backend do MinhaGrana: Java 21, Spring Boot 4.2, MongoDB 8 (replica set), Mongoc
 
 ## Rodar localmente
 
+Para rodar a API e as dependências em containers, use `docker compose up -d --build`.
+O Compose configura `MONGO_URI_NUVEM` como `mongodb://mongo:27017`, o endereço do replica set local na rede do Compose.
+
+O `application.yaml` acrescenta `/minha-granaDB?retryWrites=true&w=majority` a `MONGO_URI_NUVEM`.
+Informe nessa variável só a URI base, sem barra final, nome do banco ou parâmetros de consulta.
+
+Para rodar a API no host com o MongoDB local do Compose, use `SPRING_MONGODB_URI` com a URI completa.
+Essa opção sobrescreve a propriedade do Spring mesmo que `MONGO_URI_NUVEM` esteja definida no ambiente.
+O parâmetro `directConnection=true` mantém a conexão na porta publicada, pois o replica set anuncia `mongo:27017` na rede interna do Compose.
+
 ```bash
-docker compose up -d mongo mongo-express mailpit   # dependências
-./gradlew bootRun                                   # API em http://localhost:8089
+docker compose up -d --wait mongo
+SPRING_MONGODB_URI='mongodb://localhost:27017/minha-granaDB?directConnection=true&retryWrites=true&w=majority' ./gradlew bootRun
 ```
 
-Ou tudo em containers: `docker compose up -d --build`.
-
-Se a porta 27017 já estiver ocupada (outro MongoDB na máquina), suba em outra porta e aponte a API para ela:
+Se a porta 27017 estiver ocupada, use a porta alternativa nos dois comandos.
 
 ```bash
-MONGO_PORT=27018 docker compose up -d mongo
-MONGODB_URI='mongodb://localhost:27018/minhagrana?directConnection=true' ./gradlew bootRun
+MONGO_PORT=27018 docker compose up -d --wait mongo
+SPRING_MONGODB_URI='mongodb://localhost:27018/minha-granaDB?directConnection=true&retryWrites=true&w=majority' ./gradlew bootRun
 ```
+
+Para usar a interface do MongoDB e testar o envio de e-mails, acrescente `mongo-express mailpit` ao comando do Compose.
 
 | Endereço | O quê |
 |---|---|
@@ -37,22 +47,21 @@ As tags `develop` e `latest` acompanham as publicações de `develop` e `main`,
 respectivamente. Use a tag por commit para fixar a versão do smoke. Para fixar
 o conteúdo exato da imagem, use o digest publicado pelo GHCR.
 
-Um pacote novo no GHCR começa privado, mesmo quando o repositório da API é
-público. Para consumi-lo no CI do frontend, um administrador do pacote pode
-conceder acesso de leitura ao repositório `minhagrana-web` em **Manage Actions
-access**. No job do frontend, configure `permissions: packages: read` (além de
-`contents: read` para checkout), passe o `GITHUB_TOKEN` ao ambiente do passo
-de login e execute:
+O pacote é público: o `docker pull` é anônimo e não exige login, token nem
+permissão extra no repositório consumidor.
 
 ```bash
-printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-docker pull "ghcr.io/jeanheberth/minhagrana-api:${API_IMAGE_TAG}"
+docker pull ghcr.io/jeanheberth/minhagrana-api:sha-<12-primeiros-caracteres-do-commit>
+docker pull ghcr.io/jeanheberth/minhagrana-api:develop
 ```
 
-Defina `GHCR_TOKEN` como `${{ secrets.GITHUB_TOKEN }}` e `API_IMAGE_TAG` como a
-tag escolhida. Se o pacote for tornado público, o `docker pull` funciona sem
-login. Após iniciar o container com a configuração do ambiente de teste,
-verifique `/actuator/health` na porta `8089`.
+A imagem tem apenas a plataforma `linux/amd64`. Em Apple Silicon ela roda por
+emulação; use `--platform linux/amd64` no `docker pull` e no `docker run`.
+
+A imagem não contém `.env`, chaves, senhas nem tokens. Toda a configuração
+entra em tempo de execução por variáveis de ambiente. Após iniciar o container
+com a configuração do ambiente de teste, verifique `/actuator/health` na porta
+`8089`.
 
 ### Sessão JWT
 
