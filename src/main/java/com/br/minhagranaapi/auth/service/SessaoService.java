@@ -139,6 +139,16 @@ public class SessaoService {
         return resposta;
     }
 
+    /**
+     * Encerra todas as sessões do usuário e abre uma nova. Deve rodar dentro da transação que troca a senha,
+     * para a revogação e a emissão valerem juntas ou não valerem.
+     */
+    public TokensDaSessao reiniciarSessoes(ObjectId usuarioId) {
+        var agora = agora();
+        sessoes.revogarTodos(usuarioId, agora);
+        return emitir(usuarioId, new ObjectId(), agora);
+    }
+
     public void sair(String refreshToken) {
         var hash = hashDoRefresh(refreshToken);
         var revogado = transacoes.executar(() -> {
