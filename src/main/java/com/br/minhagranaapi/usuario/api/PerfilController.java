@@ -1,5 +1,8 @@
 package com.br.minhagranaapi.usuario.api;
 
+import static com.br.minhagranaapi.auth.service.SessaoService.VALIDADE_REFRESH;
+
+import com.br.minhagranaapi.auth.api.TokenResponse;
 import com.br.minhagranaapi.shared.seguranca.CookieDeRefresh;
 import com.br.minhagranaapi.usuario.service.PerfilService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,12 +57,14 @@ public class PerfilController {
 
     @PutMapping("/senha")
     @Operation(operationId = "trocarSenha", summary = "Trocar senha")
-    @ApiResponse(responseCode = "204", description = "Senha trocada.")
+    @ApiResponse(responseCode = "200", description = "Senha trocada. Os refresh tokens anteriores foram revogados.")
     @ApiResponse(responseCode = "400", description = "Senha atual incorreta ou nova senha inválida.")
-    public ResponseEntity<Void> trocarSenha(@AuthenticationPrincipal Jwt jwt,
+    public ResponseEntity<TokenResponse> trocarSenha(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody TrocarSenhaRequest requisicao) {
-        perfis.trocarSenha(jwt.getSubject(), requisicao.senhaAtual(), requisicao.novaSenha());
-        return ResponseEntity.noContent().build();
+        var tokens = perfis.trocarSenha(jwt.getSubject(), requisicao.senhaAtual(), requisicao.novaSenha());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.SET_COOKIE, cookieDeRefresh.criar(tokens.refreshToken(), VALIDADE_REFRESH))
+                .body(TokenResponse.de(tokens));
     }
 
     @DeleteMapping

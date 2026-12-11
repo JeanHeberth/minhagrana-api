@@ -301,10 +301,11 @@ paths:
         - Usuário
       summary: Trocar senha
       operationId: trocarSenha
-      description: 'Senha atual errada responde 400.
-
-
-        História: HU-07.'
+      description: >-
+        Senha atual errada ou nova senha inválida responde 400 e não revoga nenhuma sessão. A troca bem-sucedida
+        revoga todos os refresh tokens anteriores do usuário (RN17) e devolve um novo par de tokens para a
+        sessão atual, no mesmo formato do login, com o cookie refreshToken. Os access tokens já emitidos vencem
+        no prazo original. História HU-07.
       requestBody:
         required: true
         content:
@@ -315,8 +316,16 @@ paths:
               senhaAtual: Senha123
               novaSenha: NovaSenha123
       responses:
-        '204':
-          description: Senha trocada.
+        '200':
+          description: Senha trocada. Os refresh tokens anteriores deixam de valer; o par novo mantém a sessão atual.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/CookieRefresh'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+              example: *id001
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
