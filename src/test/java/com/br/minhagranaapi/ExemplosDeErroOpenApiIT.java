@@ -239,6 +239,8 @@ class ExemplosDeErroOpenApiIT {
         chamadas.put("editarOrcamento 404", new Chamada("PUT", semOrcamento, token, "{\"valorLimite\":10}"));
         chamadas.put("excluirOrcamento 401", new Chamada("DELETE", semOrcamento, null, null));
         chamadas.put("excluirOrcamento 404", new Chamada("DELETE", semOrcamento, token, null));
+        chamadas.put("dashboard 400", new Chamada("GET", "/api/v1/dashboard?mes=2027-13", token, null));
+        chamadas.put("dashboard 401", new Chamada("GET", "/api/v1/dashboard", null, null));
         chamadas.put("relatorioCategorias 400",
                 new Chamada("GET", "/api/v1/relatorios/categorias?inicio=2026-02-01&fim=2026-01-01", token, null));
         chamadas.put("relatorioCategorias 401", new Chamada("GET", "/api/v1/relatorios/categorias", null, null));

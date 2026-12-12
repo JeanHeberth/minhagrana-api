@@ -1127,7 +1127,15 @@ paths:
         - Dashboard e relatórios
       summary: Resumo do mês
       operationId: dashboard
-      description: 'História: HU-17.'
+      description: >-
+        Receitas, despesas e despesasPorCategoria somam só lançamentos pagos do mês, sem transferências (RN10).
+        saldoTotal é o saldo atual das contas não arquivadas (RN04, inclui transferências) e não depende do mês.
+        ultimosLancamentos traz até 5 RECEITA ou DESPESA do mês, pagos e pendentes, por data e id decrescentes.
+        alertas traz os orçamentos do mês em ATENCAO ou ESTOURADO (gasto pago e pendente, RN13), por percentual
+        decrescente e, no empate, pelo nome da categoria. despesasPorCategoria vem por valor decrescente, com
+        percentual de 2 casas (HALF_UP) sobre o total de despesas pagas do mês, sem categoria nula. Mês sem
+        movimento responde 200 com receitas, despesas e resultado 0,00 e listas vazias. Mês fora do formato AAAA-MM
+        responde 400 com erros[].campo = mes. História: HU-17.
       parameters:
         - $ref: '#/components/parameters/Mes'
       responses:
@@ -1148,13 +1156,26 @@ paths:
                       id: 665f1c2a9b1e8a3d4c5b6a20
                       nome: Mercado
                     valor: 1142.37
-                    percentual: 21.8
+                    percentual: 21.83
                 ultimosLancamentos:
                   - *id006
                 alertas:
                   - *id007
         '400':
-          $ref: '#/components/responses/Validacao'
+          description: Mês fora do formato AAAA-MM.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://minhagrana.dev/erros/dados-inválidos
+                title: Dados inválidos
+                status: 400
+                detail: Um ou mais campos estão inválidos.
+                instance: /api/v1/dashboard
+                erros:
+                  - campo: mes
+                    mensagem: deve estar no formato AAAA-MM
         '401':
           $ref: '#/components/responses/NaoAutenticado'
   /relatorios/categorias:
@@ -2099,7 +2120,9 @@ components:
         saldoTotal:
           type: number
           format: decimal
-          description: Soma dos saldos das contas não arquivadas. Duas casas decimais.
+          description: >-
+            Saldo atual das contas não arquivadas (RN04, inclui transferências); não depende do mês. Duas casas
+            decimais.
         receitas:
           type: number
           format: decimal
@@ -2114,18 +2137,24 @@ components:
           description: Receitas menos despesas. Duas casas decimais.
         despesasPorCategoria:
           type: array
+          description: >-
+            Despesas pagas do mês por categoria, por valor decrescente. Lista vazia sem dados.
           items:
             $ref: '#/components/schemas/ItemCategoria'
         ultimosLancamentos:
           type: array
           maxItems: 5
+          description: >-
+            Até 5 receitas ou despesas do mês, pagas e pendentes, sem transferências, por data e id decrescentes.
           items:
             $ref: '#/components/schemas/Lancamento'
         alertas:
           type: array
           items:
             $ref: '#/components/schemas/Orcamento'
-          description: Orçamentos em ATENCAO ou ESTOURADO.
+          description: >-
+            Orçamentos do mês em ATENCAO ou ESTOURADO, por percentual decrescente e, no empate, pelo nome da
+            categoria.
     RelatorioCategorias:
       type: object
       required:
