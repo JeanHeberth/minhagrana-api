@@ -38,6 +38,7 @@ minhagrana:
       lancamentos: /lancamentos
       transferencias: /transferencias
       orcamentos: /orcamentos
+      relatorios: /relatorios
   auth:
     chave-rsa-privada: ${JWT_CHAVE_RSA_PRIVADA:}
     cookie-seguro: ${AUTH_COOKIE_SEGURO:true}

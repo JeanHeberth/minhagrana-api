@@ -1163,7 +1163,7 @@ paths:
         - Dashboard e relatórios
       summary: Totais por categoria no período
       operationId: relatorioCategorias
-      description: 'História: HU-18.'
+      description: 'Soma só lançamentos pagos, sem transferências (HU-13, HU-17). O percentual é o valor da categoria sobre o total do tipo no período, vezes 100, com 2 casas (HALF_UP); os itens vêm do maior valor para o menor. Sem lançamentos, itens vazio e total 0,00. Datas fora da RN14, fim anterior a inicio ou tipo inválido respondem 400 com erros[].campo. História: HU-18.'
       parameters:
         - $ref: '#/components/parameters/Inicio'
         - $ref: '#/components/parameters/Fim'
@@ -1180,6 +1180,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RelatorioCategorias'
+              example:
+                inicio: 2027-01-01
+                fim: 2027-01-31
+                tipo: DESPESA
+                total: 300.0
+                itens:
+                  - categoria:
+                      id: 665f1c2a9b1e8a3d4c5b6a20
+                      nome: Mercado
+                    valor: 200.0
+                    percentual: 66.67
+                  - categoria:
+                      id: 665f1c2a9b1e8a3d4c5b6a21
+                      nome: Lazer
+                    valor: 100.0
+                    percentual: 33.33
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
@@ -1190,7 +1206,7 @@ paths:
         - Dashboard e relatórios
       summary: Receitas e despesas por mês
       operationId: relatorioEvolucao
-      description: 'História: HU-18.'
+      description: 'Os últimos N meses (6 ou 12), terminando no mês atual (America/Sao_Paulo), em ordem crescente. Meses sem movimento saem com 0,00. Soma só lançamentos pagos, sem transferências; resultado = receitas - despesas. meses diferente de 6 ou 12 responde 400 com erros[].campo = meses. História: HU-18.'
       parameters:
         - name: meses
           in: query
@@ -1207,6 +1223,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RelatorioEvolucao'
+              example:
+                meses:
+                  - mes: 2026-11
+                    receitas: 0.0
+                    despesas: 0.0
+                    resultado: 0.0
+                  - mes: 2026-12
+                    receitas: 8500.0
+                    despesas: 5231.9
+                    resultado: 3268.1
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
@@ -1217,7 +1243,7 @@ paths:
         - Dashboard e relatórios
       summary: Exportar lançamentos em CSV
       operationId: exportarCsv
-      description: 'História: HU-18.'
+      description: 'Todos os lançamentos do período, pagos e pendentes, sem transferências, por data crescente (desempate pelo id). Sem limite de período; datas seguem a RN14. Arquivo lancamentos-AAAA-MM.csv, ou lancamentos-AAAA-MM-DD_AAAA-MM-DD.csv se o período cruzar meses. Quebra de linha CRLF; campos com ponto e vírgula, aspas ou quebra de linha vão entre aspas duplas (aspas internas duplicadas); descrição, conta e categoria que começam com = + - @ tab ou CR recebem apóstrofo. data em dd/MM/yyyy, valor com vírgula e 2 casas sem separador de milhar, pago sim ou não. História: HU-18.'
       parameters:
         - $ref: '#/components/parameters/Inicio'
         - $ref: '#/components/parameters/Fim'
