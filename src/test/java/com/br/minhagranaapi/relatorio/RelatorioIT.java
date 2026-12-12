@@ -193,7 +193,7 @@ class RelatorioIT {
         var m = massa();
         var atual = mesAtual();
         lancar(m, "DESPESA", "452.37", atual.atDay(10), "Mercado do mês", m.mercado(), true);
-        lancar(m, "RECEITA", "8500", atual.atDay(5), "Salário; \"bônus\"", m.salario(), false);
+        lancar(m, "RECEITA", "8500", atual.atDay(5), "Salário; \\\"bônus\\\"", m.salario(), false);
         lancar(m, "DESPESA", "10", atual.atDay(11), "=CMD()", m.lazer(), true);
         var transferencia = api().requisicao("POST", RAIZ + "/transferencias", m.pessoa().access(), """
                 {"contaOrigemId":"%s","contaDestinoId":"%s","valor":50,"data":"%s"}
