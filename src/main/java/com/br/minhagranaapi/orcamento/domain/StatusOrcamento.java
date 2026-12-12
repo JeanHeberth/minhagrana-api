@@ -8,7 +8,13 @@ public enum StatusOrcamento {
     ATENCAO,
     ESTOURADO;
 
+    private static final BigDecimal LIMITE_DE_ATENCAO = BigDecimal.valueOf(80);
+    private static final BigDecimal LIMITE_DE_ESTOURO = BigDecimal.valueOf(100);
+
     public static StatusOrcamento de(BigDecimal percentual) {
-        throw new UnsupportedOperationException();
+        if (percentual.compareTo(LIMITE_DE_ESTOURO) >= 0) {
+            return ESTOURADO;
+        }
+        return percentual.compareTo(LIMITE_DE_ATENCAO) >= 0 ? ATENCAO : OK;
     }
 }
