@@ -243,15 +243,7 @@ public class LancamentoService {
         var filtros = resolver(filtro);
         var total = lancamentos.contar(usuarioId, filtros);
         var itens = lancamentos.listar(usuarioId, filtros, ordem, pagina, tamanho);
-        var nomesDasContas = lancamentos.nomesDasContas(usuarioId,
-                itens.stream().map(Lancamento::getContaId).collect(Collectors.toSet()));
-        var nomesDasCategorias = lancamentos.nomesDasCategorias(usuarioId, itens.stream()
-                .map(Lancamento::getCategoriaId).filter(Objects::nonNull).collect(Collectors.toSet()));
-        var conteudo = itens.stream().map(item -> new LancamentoDetalhado(item,
-                new Referencia(item.getContaId(), nomesDasContas.get(item.getContaId())),
-                item.getCategoriaId() == null ? null
-                        : new Referencia(item.getCategoriaId(), nomesDasCategorias.get(item.getCategoriaId()))))
-                .toList();
+        var conteudo = comNomes(usuarioId, itens);
         var paginas = (int) ((total + tamanho - 1) / tamanho);
         var somas = lancamentos.somar(usuarioId, filtros);
         var receitas = somas[0].setScale(2, RoundingMode.HALF_EVEN);
@@ -264,6 +256,11 @@ public class LancamentoService {
     public List<LancamentoDetalhado> ultimosDoMes(String usuarioId, YearMonth mes, int limite) {
         var itens = lancamentos.ultimosDoMovimento(usuarioId, mes.atDay(1).toString(), mes.atEndOfMonth().toString(),
                 limite);
+        return comNomes(usuarioId, itens);
+    }
+
+    /** Monta os detalhes com duas consultas de nomes (contas e categorias), sem consulta por item. */
+    private List<LancamentoDetalhado> comNomes(String usuarioId, List<Lancamento> itens) {
         var nomesDasContas = lancamentos.nomesDasContas(usuarioId,
                 itens.stream().map(Lancamento::getContaId).collect(Collectors.toSet()));
         var nomesDasCategorias = lancamentos.nomesDasCategorias(usuarioId, itens.stream()
