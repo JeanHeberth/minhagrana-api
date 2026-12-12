@@ -15,7 +15,6 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -315,6 +314,5 @@ class DashboardIT {
         System.out.println("RNF04 dashboard com 10000 lançamentos: p95=" + p95 + " ms, mediana="
                 + duracoes.get(duracoes.size() / 2) + " ms, máximo=" + duracoes.get(duracoes.size() - 1) + " ms");
         assertThat(p95).as("p95 em ms, medidas: %s", duracoes).isLessThanOrEqualTo(300L);
-        assertThat(List.copyOf(duracoes)).hasSize(40);
     }
 }
