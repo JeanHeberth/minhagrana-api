@@ -744,7 +744,12 @@ paths:
         ou de outro usuário responde 404.
 
 
-        História: HU-10, HU-14.'
+        Alerta de orçamento (HU-16, RN13): a resposta traz alertaOrcamento só quando o lançamento muda o status do orçamento
+        da categoria no mês da data (gasto pago + pendente) e o novo status é ATENCAO ou ESTOURADO. Sem orçamento ou sem
+        mudança de status, o campo é omitido. Em lançamento parcelado, vale o mês da primeira parcela.
+
+
+        História: HU-10, HU-14, HU-16.'
       requestBody:
         required: true
         content:
@@ -822,7 +827,12 @@ paths:
       description: 'Lados de transferência não são editados por aqui.
 
 
-        História: HU-12.'
+        Alerta de orçamento (HU-16, RN13): a resposta traz alertaOrcamento só quando a edição muda o status do orçamento
+        de destino (categoria e mês novos), comparando o status antes e depois da edição, e o novo status é ATENCAO ou
+        ESTOURADO. Voltar para OK ou manter o status omite o campo.
+
+
+        História: HU-12, HU-16.'
       requestBody:
         required: true
         content:
@@ -1846,13 +1856,18 @@ components:
         - categoria
         - percentual
         - status
+      description: Aviso de HU-16. Só existe para status ATENCAO ou ESTOURADO.
       properties:
         categoria:
           type: string
+          description: Nome da categoria do orçamento.
         percentual:
           type: number
+          description: Gasto do mês sobre o limite, em %, com 2 casas (arredondamento HALF_UP).
         status:
-          $ref: '#/components/schemas/StatusOrcamento'
+          allOf:
+            - $ref: '#/components/schemas/StatusOrcamento'
+          description: ATENCAO ou ESTOURADO. O status é calculado sobre o percentual exato, sem arredondar antes (RN13).
     Lancamento:
       type: object
       required:
@@ -1897,7 +1912,7 @@ components:
         alertaOrcamento:
           allOf:
             - $ref: '#/components/schemas/AlertaOrcamento'
-          description: Presente na criação ou edição quando o lançamento muda o status de um orçamento.
+          description: Presente na criação ou edição quando o lançamento muda o status de um orçamento para ATENCAO ou ESTOURADO; omitido nos demais casos.
         criadoEm:
           $ref: '#/components/schemas/DataHora'
         atualizadoEm:

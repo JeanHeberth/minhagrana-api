@@ -15,6 +15,7 @@ import com.br.minhagranaapi.categoria.domain.Categoria;
 import com.br.minhagranaapi.categoria.domain.TipoCategoria;
 import com.br.minhagranaapi.categoria.service.CategoriaService;
 import com.br.minhagranaapi.orcamento.domain.Orcamento;
+import com.br.minhagranaapi.orcamento.domain.AlertaOrcamento;
 import com.br.minhagranaapi.orcamento.domain.StatusOrcamento;
 import com.br.minhagranaapi.orcamento.repository.OrcamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
@@ -25,6 +26,7 @@ import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -298,5 +300,90 @@ class OrcamentoServiceTest {
         servico.excluir(USUARIO, ORCAMENTO);
 
         verify(repositorio).remover(USUARIO, ORCAMENTO);
+    }
+
+    private void orcamentoDeMercado(String limite, String gasto) {
+        when(repositorio.buscarDaCategoria(USUARIO, MERCADO, JANEIRO))
+                .thenReturn(Optional.of(orcamento(ORCAMENTO, MERCADO, JANEIRO, limite)));
+        when(repositorio.gastoPorCategoria(eq(USUARIO), eq(JANEIRO), anyCollection()))
+                .thenReturn(Map.of(MERCADO, new BigDecimal(gasto)));
+    }
+
+    private static final LocalDate DIA_DE_JANEIRO = LocalDate.of(2027, 1, 10);
+
+    @Test
+    void statusDoMesEVazioSemOrcamentoParaACategoriaEOMes() {
+        when(repositorio.buscarDaCategoria(USUARIO, MERCADO, JANEIRO)).thenReturn(Optional.empty());
+
+        assertThat(servico.statusDoMes(USUARIO, MERCADO, DIA_DE_JANEIRO)).isEmpty();
+        assertThat(servico.statusDoMes(USUARIO, "invalido", DIA_DE_JANEIRO)).isEmpty();
+        assertThat(servico.statusDoMes(USUARIO, null, DIA_DE_JANEIRO)).isEmpty();
+    }
+
+    @Test
+    void statusDoMesSegueARn13ComPagoEPendente() {
+        orcamentoDeMercado("100.00", "80.00");
+
+        assertThat(servico.statusDoMes(USUARIO, MERCADO, DIA_DE_JANEIRO)).contains(StatusOrcamento.ATENCAO);
+    }
+
+    @Test
+    void alertaQuandoOStatusMudaParaAtencaoOuEstourado() {
+        orcamentoDeMercado("100.00", "84.60");
+        despesaVisivel();
+
+        var alerta = servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.OK));
+
+        assertThat(alerta).contains(new AlertaOrcamento("Mercado", new BigDecimal("84.60"),
+                StatusOrcamento.ATENCAO));
+    }
+
+    @Test
+    void alertaDeEstouroQuandoPassaDeAtencao() {
+        orcamentoDeMercado("100.00", "100.00");
+        despesaVisivel();
+
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.ATENCAO))
+                .map(AlertaOrcamento::status)).contains(StatusOrcamento.ESTOURADO);
+    }
+
+    @Test
+    void semAlertaQuandoOStatusNaoMuda() {
+        orcamentoDeMercado("100.00", "90.00");
+        despesaVisivel();
+
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.ATENCAO)))
+                .isEmpty();
+    }
+
+    @Test
+    void semAlertaQuandoOStatusFinalEOk() {
+        orcamentoDeMercado("100.00", "50.00");
+        despesaVisivel();
+
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.ATENCAO)))
+                .isEmpty();
+    }
+
+    @Test
+    void semAlertaQuandoNaoHaOrcamentoAntesOuDepois() {
+        when(repositorio.buscarDaCategoria(USUARIO, MERCADO, JANEIRO)).thenReturn(Optional.empty());
+
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.empty())).isEmpty();
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.OK))).isEmpty();
+    }
+
+    @Test
+    void reducaoParaAtencaoGeraAlerta() {
+        orcamentoDeMercado("100.00", "85.00");
+        despesaVisivel();
+
+        assertThat(servico.alertaApos(USUARIO, MERCADO, DIA_DE_JANEIRO, Optional.of(StatusOrcamento.ESTOURADO))
+                .map(AlertaOrcamento::status)).contains(StatusOrcamento.ATENCAO);
+    }
+
+    private void despesaVisivel() {
+        when(categorias.exigirVisivel(USUARIO, MERCADO))
+                .thenReturn(categoria(MERCADO, "Mercado", TipoCategoria.DESPESA, true));
     }
 }
