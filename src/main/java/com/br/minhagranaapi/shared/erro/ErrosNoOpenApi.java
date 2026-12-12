@@ -37,6 +37,7 @@ class ErrosNoOpenApi implements OpenApiCustomizer {
     private static final String CONTA_NAO_ENCONTRADA = "Conta não encontrada.";
     private static final String CONTA_REPETIDA = "Já existe uma conta com este nome.";
     private static final String LANCAMENTO_NAO_ENCONTRADO = "Lançamento não encontrado.";
+    private static final String ORCAMENTO_NAO_ENCONTRADO = "Orçamento não encontrado.";
     private static final String SENHA_ATUAL_INCORRETA = "Senha atual incorreta.";
 
     /** Parte do exemplo que muda de uma operação para outra. {@code campo} nulo: erro sem a lista erros. */
@@ -99,7 +100,16 @@ class ErrosNoOpenApi implements OpenApiCustomizer {
             Map.entry("criarTransferencia 404", Exemplo.de(CONTA_NAO_ENCONTRADA)),
             Map.entry("criarTransferencia 422",
                     Exemplo.de("A origem e o destino da transferência devem ser contas diferentes.")),
-            Map.entry("excluirTransferencia 404", Exemplo.de("Transferência não encontrada.")));
+            Map.entry("excluirTransferencia 404", Exemplo.de("Transferência não encontrada.")),
+            Map.entry("listarOrcamentos 400", Exemplo.doCampo("mes", "deve estar no formato AAAA-MM")),
+            Map.entry("criarOrcamento 400", Exemplo.doCampo("valorLimite", MAIOR_QUE_ZERO)),
+            Map.entry("criarOrcamento 404", Exemplo.de(CATEGORIA_NAO_ENCONTRADA)),
+            Map.entry("criarOrcamento 409", Exemplo.de("Já existe um orçamento para esta categoria neste mês.")),
+            Map.entry("criarOrcamento 422", Exemplo.de("Só categorias de despesa têm orçamento.")),
+            Map.entry("copiarOrcamentos 400", Exemplo.doCampo("para", "deve ser diferente de de")),
+            Map.entry("editarOrcamento 400", Exemplo.doCampo("valorLimite", MAIOR_QUE_ZERO)),
+            Map.entry("editarOrcamento 404", Exemplo.de(ORCAMENTO_NAO_ENCONTRADO)),
+            Map.entry("excluirOrcamento 404", Exemplo.de(ORCAMENTO_NAO_ENCONTRADO)));
 
     @Override
     public void customise(OpenAPI openApi) {

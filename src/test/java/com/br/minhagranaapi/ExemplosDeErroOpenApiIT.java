@@ -217,6 +217,28 @@ class ExemplosDeErroOpenApiIT {
         var semTransferencia = "/api/v1/transferencias/" + OUTRO_ID;
         chamadas.put("excluirTransferencia 401", new Chamada("DELETE", semTransferencia, null, null));
         chamadas.put("excluirTransferencia 404", new Chamada("DELETE", semTransferencia, token, null));
+
+        // Orçamentos
+        var mercado = api.categoriaPadrao(eu, "DESPESA", "Mercado");
+        var orcamento = "{\"categoriaId\":\"%s\",\"mes\":\"2027-01\",\"valorLimite\":%s}";
+        var criadoOrcamento = enviar(post("/api/v1/orcamentos", token, orcamento.formatted(mercado, "100")));
+        assertThat(criadoOrcamento.statusCode()).isEqualTo(201);
+        var meuOrcamento = "/api/v1/orcamentos/" + json.readTree(criadoOrcamento.body()).path("id").asString();
+        var semOrcamento = "/api/v1/orcamentos/" + OUTRO_ID;
+        chamadas.put("listarOrcamentos 400", new Chamada("GET", "/api/v1/orcamentos?mes=2027-13", token, null));
+        chamadas.put("listarOrcamentos 401", new Chamada("GET", "/api/v1/orcamentos", null, null));
+        chamadas.put("criarOrcamento 400", post("/api/v1/orcamentos", token, orcamento.formatted(mercado, "0")));
+        chamadas.put("criarOrcamento 401", post("/api/v1/orcamentos", null, orcamento.formatted(mercado, "100")));
+        chamadas.put("criarOrcamento 404", post("/api/v1/orcamentos", token, orcamento.formatted(OUTRO_ID, "100")));
+        chamadas.put("criarOrcamento 409", post("/api/v1/orcamentos", token, orcamento.formatted(mercado, "100")));
+        chamadas.put("criarOrcamento 422", post("/api/v1/orcamentos", token, orcamento.formatted(salario, "100")));
+        chamadas.put("copiarOrcamentos 400", post("/api/v1/orcamentos/copiar?de=2027-01&para=2027-01", token, null));
+        chamadas.put("copiarOrcamentos 401", post("/api/v1/orcamentos/copiar?de=2027-01&para=2027-02", null, null));
+        chamadas.put("editarOrcamento 400", new Chamada("PUT", meuOrcamento, token, "{\"valorLimite\":0}"));
+        chamadas.put("editarOrcamento 401", new Chamada("PUT", semOrcamento, null, "{\"valorLimite\":10}"));
+        chamadas.put("editarOrcamento 404", new Chamada("PUT", semOrcamento, token, "{\"valorLimite\":10}"));
+        chamadas.put("excluirOrcamento 401", new Chamada("DELETE", semOrcamento, null, null));
+        chamadas.put("excluirOrcamento 404", new Chamada("DELETE", semOrcamento, token, null));
         return chamadas;
     }
 
