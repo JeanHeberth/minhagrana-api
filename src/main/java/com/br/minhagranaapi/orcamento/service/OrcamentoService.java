@@ -4,7 +4,9 @@ import com.br.minhagranaapi.categoria.domain.Categoria;
 import com.br.minhagranaapi.categoria.domain.TipoCategoria;
 import com.br.minhagranaapi.categoria.service.CategoriaService;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.orcamento.domain.AlertaOrcamento;
 import com.br.minhagranaapi.orcamento.domain.Orcamento;
+import com.br.minhagranaapi.orcamento.domain.StatusOrcamento;
 import com.br.minhagranaapi.orcamento.domain.OrcamentoComGasto;
 import com.br.minhagranaapi.orcamento.repository.OrcamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
@@ -20,7 +22,9 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -125,6 +129,15 @@ public class OrcamentoService {
         }
         var referencias = referencias(categorias.listar(usuarioId, TipoCategoria.DESPESA, false));
         return comGasto(usuarioId, atual.getMes(), List.of(editado), referencias).get(0);
+    }
+
+    public Optional<StatusOrcamento> statusDoMes(String usuarioId, String categoriaId, LocalDate data) {
+        return Optional.empty();
+    }
+
+    public Optional<AlertaOrcamento> alertaApos(String usuarioId, String categoriaId, LocalDate data,
+            Optional<StatusOrcamento> antes) {
+        return Optional.empty();
     }
 
     public void excluir(String usuarioId, String id) {
