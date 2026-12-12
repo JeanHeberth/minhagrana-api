@@ -79,9 +79,49 @@ class PerfilIT {
         assertThat(trocarSenha(pessoa, "SenhaErrada123", NOVA_SENHA).statusCode()).isEqualTo(400);
         assertThat(trocarSenha(pessoa, SENHA, "semNumeros").statusCode()).isEqualTo(400);
         assertThat(trocarSenha(pessoa, SENHA, "a1" + "á".repeat(40)).statusCode()).isEqualTo(400);
-        assertThat(trocarSenha(pessoa, SENHA, NOVA_SENHA).statusCode()).isEqualTo(204);
+        assertThat(trocarSenha(pessoa, SENHA, NOVA_SENHA).statusCode()).isEqualTo(200);
         assertThat(login(pessoa.email(), SENHA).statusCode()).isEqualTo(401);
         assertThat(login(pessoa.email(), NOVA_SENHA).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void trocaDeSenhaDevolveNovoParDeTokensEMantemASessaoAtual() throws Exception {
+        var pessoa = cadastrarEEntrar();
+        var resposta = trocarSenha(pessoa, SENHA, NOVA_SENHA);
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.headers().firstValue("Cache-Control")).hasValue("no-store");
+        var tokens = json.readTree(resposta.body());
+        assertThat(tokens.path("accessToken").asString()).isNotBlank();
+        assertThat(tokens.path("refreshToken").asString()).startsWith("rt_").isNotEqualTo(pessoa.refresh());
+        assertThat(tokens.path("tokenType").asString()).isEqualTo("Bearer");
+        assertThat(tokens.path("expiresIn").asInt()).isEqualTo(900);
+        assertThat(resposta.headers().allValues("Set-Cookie")).anyMatch(
+                c -> c.startsWith("refreshToken=" + tokens.path("refreshToken").asString()) && c.contains("HttpOnly"));
+        assertThat(renovar(tokens.path("refreshToken").asString()).statusCode()).isEqualTo(200);
+        assertThat(requisicao("GET", PERFIL, tokens.path("accessToken").asString(), null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void trocaDeSenhaRevogaTodosOsRefreshTokensAnteriores() throws Exception {
+        var pessoa = cadastrarEEntrar();
+        var segundoLogin = json.readTree(login(pessoa.email(), SENHA).body()).path("refreshToken").asString();
+        assertThat(trocarSenha(pessoa, SENHA, NOVA_SENHA).statusCode()).isEqualTo(200);
+        assertThat(renovar(pessoa.refresh()).statusCode()).isEqualTo(401);
+        assertThat(renovar(segundoLogin).statusCode()).isEqualTo(401);
+        var novoLogin = login(pessoa.email(), NOVA_SENHA);
+        assertThat(novoLogin.statusCode()).isEqualTo(200);
+        assertThat(renovar(json.readTree(novoLogin.body()).path("refreshToken").asString()).statusCode())
+                .isEqualTo(200);
+    }
+
+    @Test
+    void senhaAtualErradaOuNovaInvalidaNaoRevogaNada() throws Exception {
+        var pessoa = cadastrarEEntrar();
+        assertThat(trocarSenha(pessoa, "SenhaErrada123", NOVA_SENHA).statusCode()).isEqualTo(400);
+        assertThat(trocarSenha(pessoa, SENHA, "semNumeros").statusCode()).isEqualTo(400);
+        assertThat(mongo.count(query(Criteria.where("usuarioId").is(pessoa.id()).and("revogadoEm").is(null)),
+                "refresh_tokens")).isEqualTo(1);
+        assertThat(renovar(pessoa.refresh()).statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -148,7 +188,8 @@ class PerfilIT {
         assertThat(caminhos.path(PERFIL).path("get").path("security").path(0).has("bearerAuth")).isTrue();
         assertThat(caminhos.path(PERFIL).path("put").path("responses").has("200")).isTrue();
         assertThat(caminhos.path(PERFIL).path("delete").path("responses").has("204")).isTrue();
-        assertThat(caminhos.path(PERFIL + "/senha").path("put").path("responses").has("204")).isTrue();
+        assertThat(caminhos.path(PERFIL + "/senha").path("put").path("responses").has("200")).isTrue();
+        assertThat(caminhos.path(PERFIL + "/senha").path("put").path("responses").has("204")).isFalse();
     }
 
     private void popularDados(ContaDeTeste pessoa) {
@@ -201,6 +242,12 @@ class PerfilIT {
         return requisicao("PUT", PERFIL + "/senha", pessoa.access(), """
                 {"senhaAtual":"%s","novaSenha":"%s"}
                 """.formatted(senhaAtual, novaSenha));
+    }
+
+    private HttpResponse<String> renovar(String refresh) throws Exception {
+        return requisicao("POST", "/api/v1/auth/refresh", null, """
+                {"refreshToken":"%s"}
+                """.formatted(refresh));
     }
 
     private HttpResponse<String> excluir(ContaDeTeste pessoa, String senha) throws Exception {

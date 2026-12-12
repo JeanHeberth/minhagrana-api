@@ -32,7 +32,8 @@ public class PerfilRepository {
     }
 
     public boolean trocarSenha(Usuario usuario, String novoHash, Instant agora) {
-        var mudanca = new Update().set("senhaHash", novoHash).set("atualizadoEm", agora);
+        var mudanca = new Update().set("senhaHash", novoHash).set("atualizadoEm", agora)
+                .inc("revisaoDasSessoes", 1);
         return mongo.updateFirst(query(comSenhaAtual(usuario)), mudanca, Usuario.class).getMatchedCount() == 1;
     }
 

@@ -1,5 +1,7 @@
 package com.br.minhagranaapi.usuario.service;
 
+import com.br.minhagranaapi.auth.service.SessaoService;
+import com.br.minhagranaapi.auth.service.TokensDaSessao;
 import com.br.minhagranaapi.shared.erro.CredencialInvalidaException;
 import com.br.minhagranaapi.shared.erro.DadosInvalidosException;
 import com.br.minhagranaapi.shared.persistencia.TransacoesMongo;
@@ -9,6 +11,7 @@ import com.br.minhagranaapi.usuario.repository.PerfilRepository;
 import com.br.minhagranaapi.usuario.repository.UsuarioRepository;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
+import org.bson.types.ObjectId;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -20,14 +23,16 @@ public class PerfilService {
     private final PasswordEncoder senhas;
     private final TransacoesMongo transacoes;
     private final Clock relogio;
+    private final SessaoService sessoes;
 
     public PerfilService(UsuarioRepository usuarios, PerfilRepository perfis, PasswordEncoder senhas,
-            TransacoesMongo transacoes, Clock relogio) {
+            TransacoesMongo transacoes, Clock relogio, SessaoService sessoes) {
         this.usuarios = usuarios;
         this.perfis = perfis;
         this.senhas = senhas;
         this.transacoes = transacoes;
         this.relogio = relogio;
+        this.sessoes = sessoes;
     }
 
     public Usuario consultar(String id) {
@@ -46,17 +51,26 @@ public class PerfilService {
         return atualizado;
     }
 
-    public void trocarSenha(String id, String senhaAtual, String novaSenha) {
+    /** Troca a senha, revoga os refresh tokens anteriores e devolve o par da sessão atual (HU-07, RN17). */
+    public TokensDaSessao trocarSenha(String id, String senhaAtual, String novaSenha) {
         var usuario = consultar(id);
         conferirSenha(usuario, senhaAtual);
         if (!SenhaRn02.aceitaPeloBCrypt(novaSenha)) {
             throw new DadosInvalidosException("A nova senha deve ter no máximo 72 bytes em UTF-8.");
         }
-        var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
-        if (!perfis.trocarSenha(usuario, senhas.encode(novaSenha), agora)) {
+        var novoHash = senhas.encode(novaSenha);
+        var tokens = transacoes.executar(() -> {
+            var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
+            if (!perfis.trocarSenha(usuario, novoHash, agora)) {
+                return null;
+            }
+            return sessoes.reiniciarSessoes(new ObjectId(id));
+        });
+        if (tokens == null) {
             consultar(id);
             throw senhaAtualIncorreta();
         }
+        return tokens;
     }
 
     public void excluir(String id, String senha) {
