@@ -963,7 +963,10 @@ paths:
         - Orçamentos
       summary: Listar orçamentos do mês com gasto e status
       operationId: listarOrcamentos
-      description: 'História: HU-15, HU-16.'
+      description: 'Gasto soma as despesas pagas e pendentes da categoria no mês; percentual com 2 casas; status segue a RN13.
+
+
+        História: HU-15, HU-16.'
       parameters:
         - $ref: '#/components/parameters/Mes'
       responses:
@@ -1034,7 +1037,10 @@ paths:
         - Orçamentos
       summary: Copiar orçamentos de um mês para outro
       operationId: copiarOrcamentos
-      description: 'História: HU-15.'
+      description: 'Copia só categorias de despesa ativas; categorias desativadas, arquivadas ou excluídas são puladas e as que já têm orçamento no destino são mantidas. Origem sem orçamentos responde 201 com lista vazia. Meses iguais respondem 400.
+
+
+        História: HU-15.'
       parameters:
         - name: de
           in: query
@@ -1067,7 +1073,10 @@ paths:
         - Orçamentos
       summary: Alterar limite
       operationId: editarOrcamento
-      description: 'História: HU-15.'
+      description: 'Só o limite muda (maior que zero, até 2 casas); mês e categoria não. Orçamento de outro usuário responde 404 (RN05).
+
+
+        História: HU-15.'
       requestBody:
         required: true
         content:
@@ -2017,6 +2026,7 @@ components:
           description: Despesas pagas e pendentes da categoria no mês. Duas casas decimais.
         percentual:
           type: number
+          description: Gasto dividido pelo limite, em porcentagem, com duas casas decimais.
         status:
           $ref: '#/components/schemas/StatusOrcamento'
     ItemCategoria:
