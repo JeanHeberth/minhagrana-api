@@ -1,6 +1,7 @@
 package com.br.minhagranaapi.lancamento.api;
 
 import com.br.minhagranaapi.lancamento.service.LancamentoService;
+import com.br.minhagranaapi.orcamento.service.OrcamentoService;
 import com.br.minhagranaapi.shared.web.ValidadorDeCorpo;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -33,10 +34,12 @@ public class LancamentoController {
     private static final String ID = "Id do lançamento (ObjectId). Lançamento de outro usuário responde 404 (RN05).";
 
     private final LancamentoService lancamentos;
+    private final OrcamentoService orcamentos;
     private final ValidadorDeCorpo corpo;
 
-    public LancamentoController(LancamentoService lancamentos, ValidadorDeCorpo corpo) {
+    public LancamentoController(LancamentoService lancamentos, OrcamentoService orcamentos, ValidadorDeCorpo corpo) {
         this.lancamentos = lancamentos;
+        this.orcamentos = orcamentos;
         this.corpo = corpo;
     }
 
@@ -62,7 +65,11 @@ public class LancamentoController {
     @ApiResponse(responseCode = "422", description = "Regra de negócio violada (RN07, RN09).")
     public ResponseEntity<LancamentoResponse> criar(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody LancamentoRequest requisicao) {
-        var criado = LancamentoResponse.de(lancamentos.criar(jwt.getSubject(), requisicao.paraNovoLancamento()));
+        var dados = requisicao.paraNovoLancamento();
+        var antes = orcamentos.statusDoMes(jwt.getSubject(), dados.categoriaId(), dados.data());
+        var detalhado = lancamentos.criar(jwt.getSubject(), dados);
+        var alerta = orcamentos.alertaApos(jwt.getSubject(), dados.categoriaId(), dados.data(), antes);
+        var criado = LancamentoResponse.de(detalhado, alerta.orElse(null));
         var local = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(criado.id()).toUri();
         return ResponseEntity.created(local).body(criado);
     }
@@ -81,7 +88,11 @@ public class LancamentoController {
             @Parameter(description = ID) @PathVariable String id, @RequestBody LancamentoUpdateRequest requisicao) {
         lancamentos.exigirLancamento(jwt.getSubject(), id);
         corpo.validar(requisicao);
-        return LancamentoResponse.de(lancamentos.editar(jwt.getSubject(), id, requisicao.paraEdicao()));
+        var dados = requisicao.paraEdicao();
+        var antes = orcamentos.statusDoMes(jwt.getSubject(), dados.categoriaId(), dados.data());
+        var detalhado = lancamentos.editar(jwt.getSubject(), id, dados);
+        var alerta = orcamentos.alertaApos(jwt.getSubject(), dados.categoriaId(), dados.data(), antes);
+        return LancamentoResponse.de(detalhado, alerta.orElse(null));
     }
 
     @GetMapping("/{id}")
