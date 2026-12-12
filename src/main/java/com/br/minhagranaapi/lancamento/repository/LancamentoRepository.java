@@ -100,7 +100,11 @@ public class LancamentoRepository {
 
     /** RECEITA e DESPESA do período, por data e id decrescentes, limitadas a {@code limite}. */
     public List<Lancamento> ultimosDoMovimento(String usuarioId, String inicio, String fim, int limite) {
-        return List.of();
+        var filtro = Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("tipo").in("RECEITA", "DESPESA")
+                .and("data").gte(inicio).lte(fim);
+        return mongo.find(query(filtro).with(Sort.by(Sort.Direction.DESC, "data", "_id")).limit(limite),
+                Lancamento.class);
     }
 
     /** Somas de RECEITA e DESPESA do filtro (pagos e pendentes, salvo filtro de pago), na ordem receitas, despesas. */

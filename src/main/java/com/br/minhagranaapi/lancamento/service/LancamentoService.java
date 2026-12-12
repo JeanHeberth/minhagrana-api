@@ -262,7 +262,17 @@ public class LancamentoService {
 
     /** Últimos lançamentos de RECEITA e DESPESA do mês, pagos e pendentes, por data e id decrescentes. */
     public List<LancamentoDetalhado> ultimosDoMes(String usuarioId, YearMonth mes, int limite) {
-        return List.of();
+        var itens = lancamentos.ultimosDoMovimento(usuarioId, mes.atDay(1).toString(), mes.atEndOfMonth().toString(),
+                limite);
+        var nomesDasContas = lancamentos.nomesDasContas(usuarioId,
+                itens.stream().map(Lancamento::getContaId).collect(Collectors.toSet()));
+        var nomesDasCategorias = lancamentos.nomesDasCategorias(usuarioId, itens.stream()
+                .map(Lancamento::getCategoriaId).filter(Objects::nonNull).collect(Collectors.toSet()));
+        return itens.stream().map(item -> new LancamentoDetalhado(item,
+                new Referencia(item.getContaId(), nomesDasContas.get(item.getContaId())),
+                item.getCategoriaId() == null ? null
+                        : new Referencia(item.getCategoriaId(), nomesDasCategorias.get(item.getCategoriaId()))))
+                .toList();
     }
 
     private PeriodoEFiltros resolver(FiltroDeLancamentos filtro) {
