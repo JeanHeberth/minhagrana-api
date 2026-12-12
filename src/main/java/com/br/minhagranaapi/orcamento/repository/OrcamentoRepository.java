@@ -50,7 +50,11 @@ public class OrcamentoRepository {
     }
 
     public Optional<Orcamento> buscarDaCategoria(String usuarioId, String categoriaId, String mes) {
-        return Optional.empty();
+        if (!ObjectId.isValid(categoriaId)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(mongo.findOne(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("categoriaId").is(new ObjectId(categoriaId)).and("mes").is(mes)), Orcamento.class));
     }
 
     /** Grava o novo limite e devolve o orçamento atualizado, ou null se ele não for mais do usuário. */

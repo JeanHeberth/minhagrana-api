@@ -131,13 +131,36 @@ public class OrcamentoService {
         return comGasto(usuarioId, atual.getMes(), List.of(editado), referencias).get(0);
     }
 
+    /** Status do orçamento da categoria no mês da data, ou vazio se não houver orçamento (HU-16). */
     public Optional<StatusOrcamento> statusDoMes(String usuarioId, String categoriaId, LocalDate data) {
-        return Optional.empty();
+        return acompanhar(usuarioId, categoriaId, data).map(OrcamentoComGasto::status);
     }
 
+    /**
+     * Alerta de um lançamento já gravado: só quando o status do orçamento mudou em relação ao de antes da operação e
+     * o novo é ATENCAO ou ESTOURADO. Sem orçamento antes ou depois, ou sem mudança, não há alerta.
+     */
     public Optional<AlertaOrcamento> alertaApos(String usuarioId, String categoriaId, LocalDate data,
             Optional<StatusOrcamento> antes) {
-        return Optional.empty();
+        if (antes.isEmpty()) {
+            return Optional.empty();
+        }
+        return acompanhar(usuarioId, categoriaId, data)
+                .filter(atual -> atual.status() != StatusOrcamento.OK && atual.status() != antes.get())
+                .map(atual -> new AlertaOrcamento(categorias.exigirVisivel(usuarioId, categoriaId).getNome(),
+                        atual.percentual(), atual.status()));
+    }
+
+    private Optional<OrcamentoComGasto> acompanhar(String usuarioId, String categoriaId, LocalDate data) {
+        if (categoriaId == null || data == null) {
+            return Optional.empty();
+        }
+        var mes = YearMonth.from(data).toString();
+        return orcamentos.buscarDaCategoria(usuarioId, categoriaId, mes).map(orcamento -> {
+            var gasto = orcamentos.gastoPorCategoria(usuarioId, mes, List.of(categoriaId))
+                    .getOrDefault(categoriaId, BigDecimal.ZERO);
+            return OrcamentoComGasto.de(orcamento, new Referencia(categoriaId, null), gasto);
+        });
     }
 
     public void excluir(String usuarioId, String id) {

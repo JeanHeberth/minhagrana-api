@@ -21,9 +21,4 @@ public record OrcamentoComGasto(Orcamento orcamento, Referencia categoria, BigDe
         return new OrcamentoComGasto(orcamento, categoria, gastoComDuasCasas,
                 exato.setScale(2, RoundingMode.HALF_UP), StatusOrcamento.de(exato));
     }
-
-    /** Alerta do lançamento (HU-16): existe só quando o status é ATENCAO ou ESTOURADO. */
-    public AlertaOrcamento comoAlerta() {
-        return new AlertaOrcamento(categoria.nome(), percentual, status);
-    }
 }
