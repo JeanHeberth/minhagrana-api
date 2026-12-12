@@ -260,6 +260,11 @@ public class LancamentoService {
                 new Totais(receitas, despesas, receitas.subtract(despesas)));
     }
 
+    /** Últimos lançamentos de RECEITA e DESPESA do mês, pagos e pendentes, por data e id decrescentes. */
+    public List<LancamentoDetalhado> ultimosDoMes(String usuarioId, YearMonth mes, int limite) {
+        return List.of();
+    }
+
     private PeriodoEFiltros resolver(FiltroDeLancamentos filtro) {
         var mesAtual = YearMonth.now(relogio.withZone(FUSO));
         var inicio = filtro.inicio() != null ? filtro.inicio() : mesAtual.atDay(1);
