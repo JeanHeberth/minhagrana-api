@@ -72,7 +72,7 @@ class LancamentoIT {
         assertThat(criado.path("categoria").path("nome").asString()).isEqualTo("Mercado");
         assertThat(criado.path("criadoEm").asString()).isNotBlank();
         assertThat(criado.has("usuarioId")).isFalse();
-        assertThat(criado.has("alertaOrcamento")).as("TS-008: alerta fica no MG-81").isFalse();
+        assertThat(criado.has("alertaOrcamento")).as("TS-008: sem orçamento, sem alerta").isFalse();
 
         var gravado = mongo.findOne(query(Criteria.where("_id").is(new ObjectId(id))), Document.class, "lancamentos");
         assertThat(gravado.get("usuarioId")).isEqualTo(pessoa.id());

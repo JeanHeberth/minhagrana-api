@@ -4,7 +4,9 @@ import com.br.minhagranaapi.categoria.domain.Categoria;
 import com.br.minhagranaapi.categoria.domain.TipoCategoria;
 import com.br.minhagranaapi.categoria.service.CategoriaService;
 import com.br.minhagranaapi.lancamento.domain.Referencia;
+import com.br.minhagranaapi.orcamento.domain.AlertaOrcamento;
 import com.br.minhagranaapi.orcamento.domain.Orcamento;
+import com.br.minhagranaapi.orcamento.domain.StatusOrcamento;
 import com.br.minhagranaapi.orcamento.domain.OrcamentoComGasto;
 import com.br.minhagranaapi.orcamento.repository.OrcamentoRepository;
 import com.br.minhagranaapi.shared.erro.CamposInvalidosException;
@@ -20,7 +22,9 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -125,6 +129,38 @@ public class OrcamentoService {
         }
         var referencias = referencias(categorias.listar(usuarioId, TipoCategoria.DESPESA, false));
         return comGasto(usuarioId, atual.getMes(), List.of(editado), referencias).get(0);
+    }
+
+    /** Status do orçamento da categoria no mês da data, ou vazio se não houver orçamento (HU-16). */
+    public Optional<StatusOrcamento> statusDoMes(String usuarioId, String categoriaId, LocalDate data) {
+        return acompanhar(usuarioId, categoriaId, data).map(OrcamentoComGasto::status);
+    }
+
+    /**
+     * Alerta de um lançamento já gravado: só quando o status do orçamento mudou em relação ao de antes da operação e
+     * o novo é ATENCAO ou ESTOURADO. Sem orçamento antes ou depois, ou sem mudança, não há alerta.
+     */
+    public Optional<AlertaOrcamento> alertaApos(String usuarioId, String categoriaId, LocalDate data,
+            Optional<StatusOrcamento> antes) {
+        if (antes.isEmpty()) {
+            return Optional.empty();
+        }
+        return acompanhar(usuarioId, categoriaId, data)
+                .filter(atual -> atual.status() != StatusOrcamento.OK && atual.status() != antes.get())
+                .map(atual -> new AlertaOrcamento(categorias.exigirVisivel(usuarioId, categoriaId).getNome(),
+                        atual.percentual(), atual.status()));
+    }
+
+    private Optional<OrcamentoComGasto> acompanhar(String usuarioId, String categoriaId, LocalDate data) {
+        if (categoriaId == null || data == null) {
+            return Optional.empty();
+        }
+        var mes = YearMonth.from(data).toString();
+        return orcamentos.buscarDaCategoria(usuarioId, categoriaId, mes).map(orcamento -> {
+            var gasto = orcamentos.gastoPorCategoria(usuarioId, mes, List.of(categoriaId))
+                    .getOrDefault(categoriaId, BigDecimal.ZERO);
+            return OrcamentoComGasto.de(orcamento, new Referencia(categoriaId, null), gasto);
+        });
     }
 
     public void excluir(String usuarioId, String id) {

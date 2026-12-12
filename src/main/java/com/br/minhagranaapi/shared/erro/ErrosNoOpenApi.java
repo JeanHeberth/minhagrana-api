@@ -109,7 +109,11 @@ class ErrosNoOpenApi implements OpenApiCustomizer {
             Map.entry("copiarOrcamentos 400", Exemplo.doCampo("para", "deve ser diferente de de")),
             Map.entry("editarOrcamento 400", Exemplo.doCampo("valorLimite", MAIOR_QUE_ZERO)),
             Map.entry("editarOrcamento 404", Exemplo.de(ORCAMENTO_NAO_ENCONTRADO)),
-            Map.entry("excluirOrcamento 404", Exemplo.de(ORCAMENTO_NAO_ENCONTRADO)));
+            Map.entry("excluirOrcamento 404", Exemplo.de(ORCAMENTO_NAO_ENCONTRADO)),
+            Map.entry("dashboard 400", Exemplo.doCampo("mes", "deve estar no formato AAAA-MM")),
+            Map.entry("relatorioCategorias 400", Exemplo.doCampo("fim", "não pode ser anterior a inicio")),
+            Map.entry("relatorioEvolucao 400", Exemplo.doCampo("meses", "deve ser 6 ou 12")),
+            Map.entry("exportarCsv 400", Exemplo.doCampo("fim", "não pode ser anterior a inicio")));
 
     @Override
     public void customise(OpenAPI openApi) {

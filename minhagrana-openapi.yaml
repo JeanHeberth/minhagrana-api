@@ -744,7 +744,12 @@ paths:
         ou de outro usuário responde 404.
 
 
-        História: HU-10, HU-14.'
+        Alerta de orçamento (HU-16, RN13): a resposta traz alertaOrcamento só quando o lançamento muda o status do orçamento
+        da categoria no mês da data (gasto pago + pendente) e o novo status é ATENCAO ou ESTOURADO. Sem orçamento ou sem
+        mudança de status, o campo é omitido. Em lançamento parcelado, vale o mês da primeira parcela.
+
+
+        História: HU-10, HU-14, HU-16.'
       requestBody:
         required: true
         content:
@@ -822,7 +827,12 @@ paths:
       description: 'Lados de transferência não são editados por aqui.
 
 
-        História: HU-12.'
+        Alerta de orçamento (HU-16, RN13): a resposta traz alertaOrcamento só quando a edição muda o status do orçamento
+        de destino (categoria e mês novos), comparando o status antes e depois da edição, e o novo status é ATENCAO ou
+        ESTOURADO. Voltar para OK ou manter o status omite o campo.
+
+
+        História: HU-12, HU-16.'
       requestBody:
         required: true
         content:
@@ -1117,7 +1127,15 @@ paths:
         - Dashboard e relatórios
       summary: Resumo do mês
       operationId: dashboard
-      description: 'História: HU-17.'
+      description: >-
+        Receitas, despesas e despesasPorCategoria somam só lançamentos pagos do mês, sem transferências (RN10).
+        saldoTotal é o saldo atual das contas não arquivadas (RN04, inclui transferências) e não depende do mês.
+        ultimosLancamentos traz até 5 RECEITA ou DESPESA do mês, pagos e pendentes, por data e id decrescentes.
+        alertas traz os orçamentos do mês em ATENCAO ou ESTOURADO (gasto pago e pendente, RN13), por percentual
+        decrescente e, no empate, pelo nome da categoria. despesasPorCategoria vem por valor decrescente, com
+        percentual de 2 casas (HALF_UP) sobre o total de despesas pagas do mês, sem categoria nula. Mês sem
+        movimento responde 200 com receitas, despesas e resultado 0,00 e listas vazias. Mês fora do formato AAAA-MM
+        responde 400 com erros[].campo = mes. História: HU-17.
       parameters:
         - $ref: '#/components/parameters/Mes'
       responses:
@@ -1138,13 +1156,26 @@ paths:
                       id: 665f1c2a9b1e8a3d4c5b6a20
                       nome: Mercado
                     valor: 1142.37
-                    percentual: 21.8
+                    percentual: 21.83
                 ultimosLancamentos:
                   - *id006
                 alertas:
                   - *id007
         '400':
-          $ref: '#/components/responses/Validacao'
+          description: Mês fora do formato AAAA-MM.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://minhagrana.dev/erros/dados-inválidos
+                title: Dados inválidos
+                status: 400
+                detail: Um ou mais campos estão inválidos.
+                instance: /api/v1/dashboard
+                erros:
+                  - campo: mes
+                    mensagem: deve estar no formato AAAA-MM
         '401':
           $ref: '#/components/responses/NaoAutenticado'
   /relatorios/categorias:
@@ -1153,7 +1184,7 @@ paths:
         - Dashboard e relatórios
       summary: Totais por categoria no período
       operationId: relatorioCategorias
-      description: 'História: HU-18.'
+      description: 'Soma só lançamentos pagos, sem transferências (HU-13, HU-17). O percentual é o valor da categoria sobre o total do tipo no período, vezes 100, com 2 casas (HALF_UP); os itens vêm do maior valor para o menor. Sem lançamentos, itens vazio e total 0,00. Datas fora da RN14, fim anterior a inicio ou tipo inválido respondem 400 com erros[].campo. História: HU-18.'
       parameters:
         - $ref: '#/components/parameters/Inicio'
         - $ref: '#/components/parameters/Fim'
@@ -1170,6 +1201,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RelatorioCategorias'
+              example:
+                inicio: 2027-01-01
+                fim: 2027-01-31
+                tipo: DESPESA
+                total: 300.0
+                itens:
+                  - categoria:
+                      id: 665f1c2a9b1e8a3d4c5b6a20
+                      nome: Mercado
+                    valor: 200.0
+                    percentual: 66.67
+                  - categoria:
+                      id: 665f1c2a9b1e8a3d4c5b6a21
+                      nome: Lazer
+                    valor: 100.0
+                    percentual: 33.33
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
@@ -1180,7 +1227,7 @@ paths:
         - Dashboard e relatórios
       summary: Receitas e despesas por mês
       operationId: relatorioEvolucao
-      description: 'História: HU-18.'
+      description: 'Os últimos N meses (6 ou 12), terminando no mês atual (America/Sao_Paulo), em ordem crescente. Meses sem movimento saem com 0,00. Soma só lançamentos pagos, sem transferências; resultado = receitas - despesas. meses diferente de 6 ou 12 responde 400 com erros[].campo = meses. História: HU-18.'
       parameters:
         - name: meses
           in: query
@@ -1197,6 +1244,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RelatorioEvolucao'
+              example:
+                meses:
+                  - mes: 2026-11
+                    receitas: 0.0
+                    despesas: 0.0
+                    resultado: 0.0
+                  - mes: 2026-12
+                    receitas: 8500.0
+                    despesas: 5231.9
+                    resultado: 3268.1
         '400':
           $ref: '#/components/responses/Validacao'
         '401':
@@ -1207,7 +1264,7 @@ paths:
         - Dashboard e relatórios
       summary: Exportar lançamentos em CSV
       operationId: exportarCsv
-      description: 'História: HU-18.'
+      description: 'Todos os lançamentos do período, pagos e pendentes, sem transferências, por data crescente (desempate pelo id). Sem limite de período; datas seguem a RN14. Arquivo lancamentos-AAAA-MM.csv, ou lancamentos-AAAA-MM-DD_AAAA-MM-DD.csv se o período cruzar meses. Quebra de linha CRLF; campos com ponto e vírgula, aspas ou quebra de linha vão entre aspas duplas (aspas internas duplicadas); descrição, conta e categoria que começam com = + - @ tab ou CR recebem apóstrofo. data em dd/MM/yyyy, valor com vírgula e 2 casas sem separador de milhar, pago sim ou não. História: HU-18.'
       parameters:
         - $ref: '#/components/parameters/Inicio'
         - $ref: '#/components/parameters/Fim'
@@ -1846,13 +1903,18 @@ components:
         - categoria
         - percentual
         - status
+      description: Aviso de HU-16. Só existe para status ATENCAO ou ESTOURADO.
       properties:
         categoria:
           type: string
+          description: Nome da categoria do orçamento.
         percentual:
           type: number
+          description: Gasto do mês sobre o limite, em %, com 2 casas (arredondamento HALF_UP).
         status:
-          $ref: '#/components/schemas/StatusOrcamento'
+          allOf:
+            - $ref: '#/components/schemas/StatusOrcamento'
+          description: ATENCAO ou ESTOURADO. O status é calculado sobre o percentual exato, sem arredondar antes (RN13).
     Lancamento:
       type: object
       required:
@@ -1897,7 +1959,7 @@ components:
         alertaOrcamento:
           allOf:
             - $ref: '#/components/schemas/AlertaOrcamento'
-          description: Presente na criação ou edição quando o lançamento muda o status de um orçamento.
+          description: Presente na criação ou edição quando o lançamento muda o status de um orçamento para ATENCAO ou ESTOURADO; omitido nos demais casos.
         criadoEm:
           $ref: '#/components/schemas/DataHora'
         atualizadoEm:
@@ -2058,7 +2120,9 @@ components:
         saldoTotal:
           type: number
           format: decimal
-          description: Soma dos saldos das contas não arquivadas. Duas casas decimais.
+          description: >-
+            Saldo atual das contas não arquivadas (RN04, inclui transferências); não depende do mês. Duas casas
+            decimais.
         receitas:
           type: number
           format: decimal
@@ -2073,18 +2137,24 @@ components:
           description: Receitas menos despesas. Duas casas decimais.
         despesasPorCategoria:
           type: array
+          description: >-
+            Despesas pagas do mês por categoria, por valor decrescente. Lista vazia sem dados.
           items:
             $ref: '#/components/schemas/ItemCategoria'
         ultimosLancamentos:
           type: array
           maxItems: 5
+          description: >-
+            Até 5 receitas ou despesas do mês, pagas e pendentes, sem transferências, por data e id decrescentes.
           items:
             $ref: '#/components/schemas/Lancamento'
         alertas:
           type: array
           items:
             $ref: '#/components/schemas/Orcamento'
-          description: Orçamentos em ATENCAO ou ESTOURADO.
+          description: >-
+            Orçamentos do mês em ATENCAO ou ESTOURADO, por percentual decrescente e, no empate, pelo nome da
+            categoria.
     RelatorioCategorias:
       type: object
       required:

@@ -178,4 +178,30 @@ class ListagemDeLancamentosTest {
 
         assertThat(totais).isEqualTo(new Totais(new BigDecimal("0.00"), new BigDecimal("0.00"), new BigDecimal("0.00")));
     }
+
+    @Test
+    void ultimosDoMesBuscaMovimentoDoMesComLimiteEMontaOsNomes() {
+        var lancamento = lancamento("l1", CATEGORIA);
+        when(repositorio.ultimosDoMovimento(USUARIO, "2026-12-01", "2026-12-31", 5)).thenReturn(List.of(lancamento));
+        when(repositorio.nomesDasContas(eq(USUARIO), anyCollection())).thenReturn(Map.of(CONTA, "Nubank"));
+        when(repositorio.nomesDasCategorias(eq(USUARIO), anyCollection())).thenReturn(Map.of(CATEGORIA, "Mercado"));
+
+        var ultimos = servico.ultimosDoMes(USUARIO, java.time.YearMonth.of(2026, 12), 5);
+
+        assertThat(ultimos).hasSize(1);
+        assertThat(ultimos.get(0).lancamento().getId()).isEqualTo("l1");
+        assertThat(ultimos.get(0).conta()).isEqualTo(new Referencia(CONTA, "Nubank"));
+        assertThat(ultimos.get(0).categoria()).isEqualTo(new Referencia(CATEGORIA, "Mercado"));
+    }
+
+    @Test
+    void ultimosDoMesSemCategoriaDeixaACategoriaNula() {
+        when(repositorio.ultimosDoMovimento(USUARIO, "2026-12-01", "2026-12-31", 5))
+                .thenReturn(List.of(lancamento("l1", null)));
+        when(repositorio.nomesDasContas(eq(USUARIO), anyCollection())).thenReturn(Map.of(CONTA, "Nubank"));
+
+        var ultimos = servico.ultimosDoMes(USUARIO, java.time.YearMonth.of(2026, 12), 5);
+
+        assertThat(ultimos.get(0).categoria()).isNull();
+    }
 }

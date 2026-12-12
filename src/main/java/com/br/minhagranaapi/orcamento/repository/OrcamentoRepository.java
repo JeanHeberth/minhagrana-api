@@ -49,6 +49,14 @@ public class OrcamentoRepository {
         return Optional.ofNullable(mongo.findOne(query(daPessoa(usuarioId, id)), Orcamento.class));
     }
 
+    public Optional<Orcamento> buscarDaCategoria(String usuarioId, String categoriaId, String mes) {
+        if (!ObjectId.isValid(categoriaId)) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(mongo.findOne(query(Criteria.where("usuarioId").is(new ObjectId(usuarioId))
+                .and("categoriaId").is(new ObjectId(categoriaId)).and("mes").is(mes)), Orcamento.class));
+    }
+
     /** Grava o novo limite e devolve o orçamento atualizado, ou null se ele não for mais do usuário. */
     public Orcamento atualizarLimite(String usuarioId, String id, BigDecimal valorLimite, Instant agora) {
         var mudanca = new Update().set("valorLimite", new Decimal128(valorLimite)).set("atualizadoEm", agora);
