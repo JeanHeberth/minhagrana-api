@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
@@ -64,6 +65,73 @@ class CategoriaIT {
                 .containsExactlyInAnyOrderElementsOf(DESPESAS_PADRAO);
         assertThat(nomes(requisicao("GET", CATEGORIAS + "?tipo=RECEITA&ativas=true", pessoa.access(), null)))
                 .containsExactlyInAnyOrderElementsOf(RECEITAS_PADRAO);
+    }
+
+    @Test
+    @DisplayName("MG-135 CA1, CA2 e CA4 categorias padrão retornam o ícone e a cor da tabela D1")
+    void categoriasPadraoRetornamIconeECorDaTabelaD1() throws Exception {
+        var pessoa = cadastrarEEntrar();
+        var esperado = Map.ofEntries(
+                Map.entry("DESPESA|Alimentação", "restaurant|#E65100"),
+                Map.entry("DESPESA|Mercado", "shopping_cart|#D98A00"),
+                Map.entry("DESPESA|Moradia", "home|#6D4C41"),
+                Map.entry("DESPESA|Transporte", "directions_car|#1565C0"),
+                Map.entry("DESPESA|Saúde", "health_and_safety|#00838F"),
+                Map.entry("DESPESA|Educação", "school|#5E35B1"),
+                Map.entry("DESPESA|Lazer", "sports_esports|#AD1457"),
+                Map.entry("DESPESA|Compras", "shopping_bag|#37474F"),
+                Map.entry("DESPESA|Assinaturas", "subscriptions|#3949AB"),
+                Map.entry("DESPESA|Contas e serviços", "receipt_long|#0277BD"),
+                Map.entry("DESPESA|Impostos e taxas", "account_balance|#827717"),
+                Map.entry("DESPESA|Outros", "more_horiz|#757575"),
+                Map.entry("RECEITA|Salário", "payments|#00695C"),
+                Map.entry("RECEITA|Freelance", "work|#0097A7"),
+                Map.entry("RECEITA|Investimentos", "trending_up|#33691E"),
+                Map.entry("RECEITA|Presente", "redeem|#C2185B"),
+                Map.entry("RECEITA|Reembolso", "assignment_return|#6A1B9A"),
+                Map.entry("RECEITA|Outros", "more_horiz|#757575"));
+
+        var obtido = new java.util.HashMap<String, String>();
+        lista(requisicao("GET", CATEGORIAS, pessoa.access(), null)).forEach(categoria -> obtido.put(
+                categoria.path("tipo").asString() + "|" + categoria.path("nome").asString(),
+                categoria.path("icone").asString() + "|" + categoria.path("cor").asString()));
+
+        assertThat(obtido).isEqualTo(esperado);
+    }
+
+    @Test
+    @DisplayName("MG-135 CA5 cor fora de #RRGGBB responde 400 em cor; maiúscula e minúscula são aceitas como enviadas")
+    void corForaDoFormatoResponde400() throws Exception {
+        var pessoa = cadastrarEEntrar();
+        for (var cor : List.of("verde", "#FFF", "#GGGGGG", "", "123456", "#1234567")) {
+            campoInvalido(pessoa, "POST", CATEGORIAS,
+                    "{\"nome\":\"A\",\"tipo\":\"DESPESA\",\"cor\":\"" + cor + "\"}", "cor");
+        }
+        var minuscula = requisicao("POST", CATEGORIAS, pessoa.access(),
+                "{\"nome\":\"A\",\"tipo\":\"DESPESA\",\"cor\":\"#abcdef\"}");
+        assertThat(minuscula.statusCode()).isEqualTo(201);
+        assertThat(json.readTree(minuscula.body()).path("cor").asString()).isEqualTo("#abcdef");
+    }
+
+    @Test
+    @DisplayName("MG-135 CA6 e D3 criação sem cor e ícone grava os padrões; PUT sem os campos mantém os valores")
+    void semCorEIconeGravaPadraoEPutAusenteMantem() throws Exception {
+        var pessoa = cadastrarEEntrar();
+
+        var criacao = requisicao("POST", CATEGORIAS, pessoa.access(), "{\"nome\":\"Viagem\",\"tipo\":\"DESPESA\"}");
+
+        assertThat(criacao.statusCode()).isEqualTo(201);
+        var criada = json.readTree(criacao.body());
+        assertThat(criada.path("cor").asString()).isEqualTo("#9E9E9E");
+        assertThat(criada.path("icone").asString()).isEqualTo("category");
+
+        var pets = json.readTree(requisicao("POST", CATEGORIAS, pessoa.access(), PETS).body()).path("id").asString();
+        var edicao = requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
+                "{\"nome\":\"Pets\",\"tipo\":\"DESPESA\"}");
+        assertThat(edicao.statusCode()).isEqualTo(200);
+        var editada = json.readTree(edicao.body());
+        assertThat(editada.path("icone").asString()).isEqualTo("pets");
+        assertThat(editada.path("cor").asString()).isEqualTo("#2E7D32");
     }
 
     @Test
@@ -146,7 +214,7 @@ class CategoriaIT {
         assertThat(editada.path("id").asString()).isEqualTo(pets);
         assertThat(editada.path("nome").asString()).isEqualTo("Pet shop");
         assertThat(editada.path("cor").asString()).isEqualTo("#000000");
-        assertThat(editada.has("icone")).isFalse();
+        assertThat(editada.path("icone").asString()).isEqualTo("category");
         assertThat(editada.path("padrao").asBoolean()).isFalse();
 
         assertThat(requisicao("PUT", CATEGORIAS + "/" + pets, pessoa.access(),
