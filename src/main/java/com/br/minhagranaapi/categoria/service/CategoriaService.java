@@ -23,6 +23,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class CategoriaService {
 
+    static final String ICONE_PADRAO = "category";
+    static final String COR_PADRAO = "#9E9E9E";
+
     private final CategoriaRepository categorias;
     private final TransacoesMongo transacoes;
     private final Clock relogio;
@@ -127,8 +130,13 @@ public class CategoriaService {
     private static void aplicar(Categoria categoria, DadosDaCategoria dados) {
         categoria.setNome(dados.nome().strip());
         categoria.setTipo(dados.tipo());
-        categoria.setIcone(dados.icone());
-        categoria.setCor(dados.cor());
+        categoria.setIcone(dados.icone() != null ? dados.icone() : valorOuPadrao(categoria.getIcone(), ICONE_PADRAO));
+        categoria.setCor(dados.cor() != null ? dados.cor() : valorOuPadrao(categoria.getCor(), COR_PADRAO));
+    }
+
+    /** Campo ausente mantém o valor atual (PUT); sem valor atual (criação) assume o padrão de D3. */
+    private static String valorOuPadrao(String atual, String padrao) {
+        return atual != null ? atual : padrao;
     }
 
     private Instant agora() {
