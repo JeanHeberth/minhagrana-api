@@ -1760,12 +1760,13 @@ components:
           type: string
           maxLength: 40
           pattern: ^[a-z0-9_]+$
-          description: Opcional. Nome do ícone do Material Symbols (decisão P4 do MG-53).
+          description: Opcional. Nome do ícone do Material Symbols (decisão P4 do MG-53). Omitido na criação, grava "category". No PUT, omitido mantém o valor atual.
           examples:
             - shopping_cart
         cor:
           type: string
           pattern: ^#[0-9A-Fa-f]{6}$
+          description: Opcional. Cor #RRGGBB (decisão D2 do MG-135), gravada como enviada. Omitida na criação, grava "#9E9E9E". No PUT, omitida mantém o valor atual.
     Categoria:
       type: object
       required:
