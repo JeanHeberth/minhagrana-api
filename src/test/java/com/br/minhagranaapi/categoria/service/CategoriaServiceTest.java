@@ -96,6 +96,46 @@ class CategoriaServiceTest {
     }
 
     @Test
+    void criaPersonalizadaSemIconeECorComOsValoresPadraoDeD3() {
+        when(repositorio.inserir(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
+
+        var criada = servico.criar(USUARIO, new DadosDaCategoria("Pets", TipoCategoria.DESPESA, null, null));
+
+        assertThat(criada.getIcone()).isEqualTo("category");
+        assertThat(criada.getCor()).isEqualTo("#9E9E9E");
+    }
+
+    @Test
+    void edicaoSemIconeNemCorMantemOsValoresAtuais() {
+        var existente = categoria(USUARIO, TipoCategoria.DESPESA);
+        existente.setIcone("pets");
+        existente.setCor("#2e7d32");
+        visivel(existente);
+        when(repositorio.atualizar(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
+
+        var editada = servico.editar(USUARIO, CATEGORIA,
+                new DadosDaCategoria("Pet shop", TipoCategoria.DESPESA, null, null));
+
+        assertThat(editada.getIcone()).isEqualTo("pets");
+        assertThat(editada.getCor()).isEqualTo("#2e7d32");
+    }
+
+    @Test
+    void edicaoComIconeECorSubstituiOsValoresGravandoACorComoEnviada() {
+        var existente = categoria(USUARIO, TipoCategoria.DESPESA);
+        existente.setIcone("pets");
+        existente.setCor("#2E7D32");
+        visivel(existente);
+        when(repositorio.atualizar(any(Categoria.class))).thenAnswer(chamada -> chamada.getArgument(0));
+
+        var editada = servico.editar(USUARIO, CATEGORIA,
+                new DadosDaCategoria("Pet shop", TipoCategoria.DESPESA, "home", "#abcdef"));
+
+        assertThat(editada.getIcone()).isEqualTo("home");
+        assertThat(editada.getCor()).isEqualTo("#abcdef");
+    }
+
+    @Test
     void nomeRepetidoNoMesmoTipoDa409() {
         when(repositorio.inserir(any(Categoria.class))).thenThrow(new DuplicateKeyException("E11000"));
 
@@ -157,7 +197,6 @@ class CategoriaServiceTest {
                 new DadosDaCategoria(" Pet shop ", TipoCategoria.DESPESA, null, "#000000"));
 
         assertThat(editada.getNome()).isEqualTo("Pet shop");
-        assertThat(editada.getIcone()).isNull();
         assertThat(editada.getCor()).isEqualTo("#000000");
         assertThat(editada.isAtiva()).isFalse();
         assertThat(editada.getUsuarioId()).isEqualTo(USUARIO);

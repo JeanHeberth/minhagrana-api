@@ -107,4 +107,44 @@ class MigracoesIT {
         assertThat(mongo.find(padrao, Document.class, "categorias"))
                 .allSatisfy(c -> assertThat(c.getBoolean("ativa")).isTrue());
     }
+
+    @Test
+    void v005AplicaIconeECorNasCategoriasPadraoJaExistentesSemTocarNasPersonalizadas() {
+        var padraoMercado = Query.query(Criteria.where("usuarioId").isNull().and("tipo").is("DESPESA")
+                .and("nome").is("Mercado"));
+        var outrosReceita = Query.query(Criteria.where("usuarioId").isNull().and("tipo").is("RECEITA")
+                .and("nome").is("Outros"));
+        var antigo = new org.springframework.data.mongodb.core.query.Update().unset("icone").unset("cor");
+        mongo.updateMulti(Query.query(Criteria.where("usuarioId").isNull()), antigo, "categorias");
+        var personalizada = new Document("usuarioId", new org.bson.types.ObjectId()).append("nome", "Mercado")
+                .append("tipo", "DESPESA").append("ativa", true);
+        mongo.insert(personalizada, "categorias");
+
+        new V005IconeECorDasCategoriasPadrao().executar(mongo);
+
+        var mercado = mongo.findOne(padraoMercado, Document.class, "categorias");
+        assertThat(mercado.getString("icone")).isEqualTo("shopping_cart");
+        assertThat(mercado.getString("cor")).isEqualTo("#D98A00");
+        var outros = mongo.findOne(outrosReceita, Document.class, "categorias");
+        assertThat(outros.getString("icone")).isEqualTo("more_horiz");
+        assertThat(outros.getString("cor")).isEqualTo("#757575");
+        assertThat(mongo.find(Query.query(Criteria.where("usuarioId").isNull()), Document.class, "categorias"))
+                .hasSize(18).allSatisfy(c -> {
+                    assertThat(c.getString("icone")).isNotBlank();
+                    assertThat(c.getString("cor")).matches("^#[0-9A-F]{6}$");
+                });
+        var intocada = mongo.findOne(Query.query(Criteria.where("_id").is(personalizada.get("_id"))),
+                Document.class, "categorias");
+        assertThat(intocada).doesNotContainKeys("icone", "cor");
+        mongo.remove(Query.query(Criteria.where("_id").is(personalizada.get("_id"))), "categorias");
+    }
+
+    @Test
+    void categoriasPadraoSobemComIconeECorAposAsMigracoes() {
+        assertThat(mongo.find(Query.query(Criteria.where("usuarioId").isNull()), Document.class, "categorias"))
+                .hasSize(18).allSatisfy(c -> {
+                    assertThat(c.getString("icone")).isNotBlank();
+                    assertThat(c.getString("cor")).matches("^#[0-9A-F]{6}$");
+                });
+    }
 }
