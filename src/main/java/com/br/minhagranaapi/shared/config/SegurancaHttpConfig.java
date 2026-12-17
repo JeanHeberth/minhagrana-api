@@ -56,7 +56,7 @@ public class SegurancaHttpConfig {
         cors.setAllowedOrigins(Arrays.stream(origens.split(",")).map(String::strip).filter(origem -> !origem.isEmpty()).toList());
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        cors.setExposedHeaders(List.of("Retry-After", "Location", "X-Trace-Id"));
+        cors.setExposedHeaders(List.of("Retry-After", "Location", "X-Trace-Id", "Content-Disposition"));
         cors.setAllowCredentials(true);
         cors.validateAllowCredentials();
         var fonte = new UrlBasedCorsConfigurationSource();
