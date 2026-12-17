@@ -1273,6 +1273,7 @@ paths:
           description: CSV com separador ';', UTF-8 com BOM e vírgula decimal.
           headers:
             Content-Disposition:
+              description: Nome do arquivo. Exposto a origens permitidas via Access-Control-Expose-Headers (CORS).
               schema:
                 type: string
               example: attachment; filename="lancamentos-2027-01.csv"
