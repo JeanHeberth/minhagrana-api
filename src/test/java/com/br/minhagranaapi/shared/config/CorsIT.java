@@ -2,6 +2,7 @@ package com.br.minhagranaapi.shared.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -19,6 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 class CorsIT {
 
     private static final String ORIGEM = "http://localhost:4200";
+    private static final String CSV = "/api/v1/relatorios/lancamentos.csv";
     private static final String CADASTRO = "/api/v1/auth/cadastro";
 
     private final HttpClient http = HttpClient.newHttpClient();
@@ -50,6 +52,32 @@ class CorsIT {
         var resposta = enviar(base("POST", "http://evil.example").header("Content-Type", "application/json"));
 
         assertThat(resposta.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void csvDeRelatoriosExpoeContentDispositionEMantemOsCabecalhosAtuais() throws Exception {
+        var pessoa = new ClienteDaApi(porta).cadastrarEEntrar();
+
+        var resposta = enviar(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + CSV))
+                .header("Origin", ORIGEM).header("Authorization", "Bearer " + pessoa.access()).GET());
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(resposta.headers().firstValue("Access-Control-Allow-Origin")).contains(ORIGEM);
+        var expostos = resposta.headers().allValues("Access-Control-Expose-Headers").stream()
+                .flatMap(valor -> java.util.Arrays.stream(valor.split(","))).map(String::strip).toList();
+        assertThat(expostos).containsExactlyInAnyOrder("Retry-After", "Location", "X-Trace-Id", "Content-Disposition");
+    }
+
+    @Test
+    void csvDeRelatoriosDeOrigemNaoPermitidaNaoRecebeCabecalhosCors() throws Exception {
+        var pessoa = new ClienteDaApi(porta).cadastrarEEntrar();
+
+        var resposta = enviar(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + CSV))
+                .header("Origin", "http://evil.example").header("Authorization", "Bearer " + pessoa.access()).GET());
+
+        assertThat(resposta.statusCode()).isEqualTo(403);
+        assertThat(resposta.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+        assertThat(resposta.headers().firstValue("Access-Control-Expose-Headers")).isEmpty();
     }
 
     private HttpRequest.Builder base(String metodo, String origem) {
