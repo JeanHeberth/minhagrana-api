@@ -73,7 +73,9 @@ reinício. Os access tokens emitidos com a chave anterior perdem a validade ness
 Para um frontend em outra origem, configure `AUTH_ORIGENS_PERMITIDAS` com as origens exatas
 separadas por vírgula. O navegador precisa incluir credenciais nas requisições para receber e
 enviar o cookie `refreshToken`. O cookie usa `HttpOnly`, `SameSite=Strict` e exige HTTPS por
-padrão. Use `AUTH_COOKIE_SEGURO=false` apenas para desenvolvimento local em HTTP.
+padrão. Use `AUTH_COOKIE_SEGURO=false` apenas para desenvolvimento local em HTTP. O `Path` do
+cookie inclui o contexto em que a aplicação está publicada (por exemplo,
+`/minhagrana-api/api/v1/auth`).
 
 ## Homologação (decisão D4)
 

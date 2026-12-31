@@ -17,12 +17,18 @@ public final class ClienteDaApi {
 
     public static final String SENHA = "SenhaDeTeste123";
 
-    private final HttpClient http = HttpClient.newHttpClient();
     private final JsonMapper json = new JsonMapper();
-    private final int porta;
+    private final HttpClient http;
+    private final String base;
 
     public ClienteDaApi(int porta) {
-        this.porta = porta;
+        this(porta, "", HttpClient.newHttpClient());
+    }
+
+    /** Para a API publicada em um contexto ({@code /nome}) ou com um cliente que guarda cookies. */
+    public ClienteDaApi(int porta, String contexto, HttpClient http) {
+        this.base = "http://localhost:" + porta + contexto;
+        this.http = http;
     }
 
     public record Pessoa(ObjectId id, String access) {
@@ -30,7 +36,7 @@ public final class ClienteDaApi {
 
     public HttpResponse<String> requisicao(String metodo, String caminho, String token, String corpo)
             throws Exception {
-        var construtor = HttpRequest.newBuilder(URI.create("http://localhost:" + porta + caminho))
+        var construtor = HttpRequest.newBuilder(URI.create(base + caminho))
                 .method(metodo, corpo == null ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(corpo));
         if (corpo != null) {

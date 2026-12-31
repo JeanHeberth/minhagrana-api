@@ -1,5 +1,6 @@
 package com.br.minhagranaapi.shared.seguranca;
 
+import jakarta.servlet.ServletContext;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
@@ -13,9 +14,14 @@ public class CookieDeRefresh {
     private final String caminho;
     private final boolean seguro;
 
-    public CookieDeRefresh(@Value("${minhagrana.api.prefixo}${minhagrana.api.rotas.auth}") String caminho,
+    /**
+     * O contexto de publicação vem do contêiner: no WAR em Tomcat externo, {@code server.servlet.context-path} não
+     * vale, e sem ele no Path o navegador não devolve o cookie.
+     */
+    public CookieDeRefresh(ServletContext contexto,
+            @Value("${minhagrana.api.prefixo}${minhagrana.api.rotas.auth}") String rota,
             @Value("${minhagrana.auth.cookie-seguro}") boolean seguro) {
-        this.caminho = caminho;
+        this.caminho = contexto.getContextPath() + rota;
         this.seguro = seguro;
     }
 
