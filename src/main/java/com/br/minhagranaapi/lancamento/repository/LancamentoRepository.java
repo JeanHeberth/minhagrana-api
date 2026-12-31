@@ -92,9 +92,12 @@ public class LancamentoRepository {
         var direcao = ordem.crescente() ? Sort.Direction.ASC : Sort.Direction.DESC;
         var consulta = query(doFiltro(usuarioId, filtros))
                 .with(Sort.by(direcao, ordem.campo()).and(Sort.by(direcao, "_id")))
-                .collation(Collation.of("pt").strength(2))
                 .skip((long) pagina * tamanho)
                 .limit(tamanho);
+        // Só o texto precisa de collation. Nas outras ordenações ela impediria o índice de limitar a data (RNF04).
+        if ("descricao".equals(ordem.campo())) {
+            consulta.collation(Collation.of("pt").strength(2));
+        }
         return mongo.find(consulta, Lancamento.class);
     }
 
