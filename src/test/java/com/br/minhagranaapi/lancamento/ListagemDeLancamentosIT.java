@@ -15,8 +15,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.bson.Document;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
@@ -83,6 +86,32 @@ class ListagemDeLancamentosIT {
         assertThat(primeiro.has("usuarioId")).isFalse();
 
         assertThat(datas(listar(m.pessoa(), "?page=1")).size()).isEqualTo(5);
+    }
+
+    @ParameterizedTest(name = "sort={0}")
+    @ValueSource(strings = {"data,desc", "data,asc", "valor,desc", "valor,asc"})
+    @DisplayName("MG-227 / CA2 a listagem usa o índice de usuarioId e data e só examina o período")
+    void listagemExaminaSoOPeriodo(String sort) throws Exception {
+        var m = massa();
+        for (int meses = 0; meses <= 5; meses++) {
+            lancar(m.pessoa(), "DESPESA", "10", diaDoMesAtual(10).minusMonths(meses), m.nubank(), m.mercado(),
+                    "Item " + meses, true);
+        }
+
+        mongo.executeCommand(new Document("profile", 2));
+        try {
+            assertThat(listar(m.pessoa(), "?sort=" + sort).path("totalElements").asLong()).isEqualTo(1);
+        } finally {
+            mongo.executeCommand(new Document("profile", 0));
+        }
+
+        var consultas = mongo.getCollection("system.profile")
+                .find(new Document("command.find", "lancamentos").append("command.sort", new Document("$exists", true)))
+                .sort(new Document("ts", -1))
+                .limit(1)
+                .first();
+        assertThat(consultas).isNotNull();
+        assertThat(consultas.getInteger("docsExamined")).isEqualTo(1);
     }
 
     @Test
