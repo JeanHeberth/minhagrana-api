@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -56,7 +55,7 @@ class ListagemDeLancamentosIT {
     }
 
     private static LocalDate diaDoMesAtual(int dia) {
-        return YearMonth.now(ZoneId.of("America/Sao_Paulo")).atDay(dia);
+        return RelogioDeReferencia.mesAtual().atDay(dia);
     }
 
     @Test
@@ -78,7 +77,7 @@ class ListagemDeLancamentosIT {
         assertThat(pagina.path("totalPages").asInt()).isEqualTo(2);
         var datas = datas(pagina);
         assertThat(datas).hasSize(20).isSortedAccordingTo(Comparator.reverseOrder());
-        assertThat(datas).allSatisfy(data -> assertThat(data).startsWith(YearMonth.now(ZoneId.of("America/Sao_Paulo")).toString()));
+        assertThat(datas).allSatisfy(data -> assertThat(data).startsWith(RelogioDeReferencia.mesAtual().toString()));
         var primeiro = pagina.path("content").path(0);
         assertThat(primeiro.path("conta").path("nome").asString()).isEqualTo("Nubank");
         assertThat(primeiro.path("categoria").path("nome").asString()).isEqualTo("Mercado");

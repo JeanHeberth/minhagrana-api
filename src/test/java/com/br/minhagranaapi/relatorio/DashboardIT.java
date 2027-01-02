@@ -4,15 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import com.br.minhagranaapi.lancamento.domain.Lancamento;
 import com.br.minhagranaapi.lancamento.domain.TipoLancamento;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import org.junit.jupiter.api.DisplayName;
@@ -46,7 +45,7 @@ class DashboardIT {
     }
 
     private static YearMonth mesAtual() {
-        return YearMonth.now(ZoneId.of("America/Sao_Paulo"));
+        return RelogioDeReferencia.mesAtual();
     }
 
     private record Massa(Pessoa pessoa, String nubank, String inter, String mercado, String lazer, String salario) {
@@ -276,7 +275,7 @@ class DashboardIT {
     @DisplayName("MG-85 / RNF04 dashboard com 10 mil lançamentos responde com p95 de até 300 ms")
     void desempenhoComDezMilLancamentos() throws Exception {
         var m = massa();
-        var agora = Instant.now();
+        var agora = RelogioDeReferencia.agora();
         var mes = mesAtual();
         var lote = new ArrayList<Lancamento>();
         for (int i = 0; i < 10_000; i++) {

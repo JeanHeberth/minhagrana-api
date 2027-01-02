@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class TransferenciaIT {
 
     private static final String TRANSFERENCIAS = "/api/v1/transferencias";
     private static final String LANCAMENTOS = "/api/v1/lancamentos";
-    private static final String HOJE_MAIS_5 = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusYears(5).toString();
+    private static final String HOJE_MAIS_5 = RelogioDeReferencia.hoje().plusYears(5).toString();
 
     private final JsonMapper json = new JsonMapper();
 
@@ -133,8 +133,10 @@ class TransferenciaIT {
         assertThat(saldo(c.pessoa(), c.inter())).isEqualByComparingTo("1000.00");
         assertThat(api().requisicao("DELETE", TRANSFERENCIAS + "/" + id, c.pessoa().access(), null).statusCode())
                 .isEqualTo(404);
-        assertThat(statusDoLancamento(alheia.pessoa(), corpo(api().requisicao("GET", LANCAMENTOS, alheia.pessoa().access(),
-                null)).path("content").get(0).path("id").asString())).isEqualTo(200);
+        var daAlheia = corpo(api().requisicao("GET", LANCAMENTOS + "?inicio=2026-12-01&fim=2026-12-31",
+                alheia.pessoa().access(), null));
+        assertThat(statusDoLancamento(alheia.pessoa(), daAlheia.path("content").get(0).path("id").asString()))
+                .isEqualTo(200);
     }
 
     @Test

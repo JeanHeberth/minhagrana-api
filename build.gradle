@@ -62,6 +62,11 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Data de referência dos testes (RelogioDeReferencia): ./gradlew test -Pteste.agora=2028-02-29T15:00:00Z
+    def agora = providers.gradleProperty('teste.agora')
+    if (agora.present) {
+        systemProperty 'teste.agora', agora.get()
+    }
     finalizedBy tasks.named('jacocoTestReport')
 }
 
