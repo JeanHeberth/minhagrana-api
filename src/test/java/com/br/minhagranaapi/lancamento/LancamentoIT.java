@@ -5,11 +5,10 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import org.bson.Document;
 import org.bson.types.Decimal128;
@@ -122,7 +121,7 @@ class LancamentoIT {
         var pessoa = cadastrarEEntrar();
         var conta = criarConta(pessoa, "Nubank", "0");
         var mercado = categoriaPadrao(pessoa, "DESPESA", "Mercado");
-        var limite = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusYears(5);
+        var limite = RelogioDeReferencia.hoje().plusYears(5);
 
         for (var data : new String[] {"1999-12-31", limite.plusDays(1).toString(), "2026-13-01", "01/12/2026"}) {
             var resposta = lancar(pessoa, "DESPESA", "10", data, conta, mercado, null);
@@ -209,7 +208,7 @@ class LancamentoIT {
         var moradia = categoriaPadrao(pessoa, "DESPESA", "Moradia");
         var id = json.readTree(lancar(pessoa, "DESPESA", "300", "2026-12-10", conta, moradia, false).body())
                 .path("id").asString();
-        var limite = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusYears(5);
+        var limite = RelogioDeReferencia.hoje().plusYears(5);
 
         for (var data : new String[] {"1999-12-31", limite.plusDays(1).toString(), "10/12/2026"}) {
             var resposta = requisicao("PATCH", LANCAMENTOS + "/" + id + "/pagar", pessoa.access(),

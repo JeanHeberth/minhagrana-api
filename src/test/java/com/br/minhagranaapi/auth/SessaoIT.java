@@ -2,6 +2,7 @@ package com.br.minhagranaapi.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -56,7 +57,7 @@ class SessaoIT {
 
     @BeforeEach
     void preparar() throws Exception {
-        relogio.instante = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        relogio.instante = RelogioDeReferencia.agora().truncatedTo(ChronoUnit.SECONDS);
         for (var colecao : new String[]{"usuarios", "refresh_tokens", "tentativas_email_desconhecido"}) {
             mongo.remove(new Query(), colecao);
         }
@@ -249,7 +250,7 @@ class SessaoIT {
 
     static class RelogioDeTeste extends Clock {
 
-        private volatile Instant instante = Instant.now();
+        private volatile Instant instante = RelogioDeReferencia.agora();
 
         void avancar(Duration duracao) {
             instante = instante.plus(duracao);
