@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,7 +13,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -39,7 +39,7 @@ class RelatorioIT {
     }
 
     private static YearMonth mesAtual() {
-        return YearMonth.now(ZoneId.of("America/Sao_Paulo"));
+        return RelogioDeReferencia.mesAtual();
     }
 
     private record Massa(Pessoa pessoa, String nubank, String inter, String mercado, String lazer, String salario) {
@@ -228,7 +228,7 @@ class RelatorioIT {
         assertThat(new String(cruzando.body(), 3, cruzando.body().length - 3, StandardCharsets.UTF_8))
                 .isEqualTo("data;descricao;conta;categoria;tipo;valor;pago\r\n");
 
-        var longo = csv(m.pessoa(), "?inicio=2000-01-01&fim=" + LocalDate.now().plusYears(5));
+        var longo = csv(m.pessoa(), "?inicio=2000-01-01&fim=" + RelogioDeReferencia.hoje().plusYears(5));
         assertThat(longo.statusCode()).isEqualTo(200);
 
         var invertido = api().requisicao("GET", RELATORIOS + "/lancamentos.csv?inicio=2026-05-10&fim=2026-05-09",

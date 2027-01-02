@@ -6,6 +6,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.math.BigDecimal;
 import java.net.http.HttpResponse;
@@ -159,7 +160,9 @@ class ParcelamentoIT {
         assertThat(parcelas(c)).extracting(p -> p.path("data").asString())
                 .containsExactly("2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30");
 
-        var fora = parcelar(c, "Compra", "100", "2031-12-30", 3, "");
+        // A primeira parcela cai no limite da RN14 (hoje + 5 anos) e as seguintes já passam dele.
+        var limite = RelogioDeReferencia.hoje().plusYears(5).toString();
+        var fora = parcelar(c, "Compra", "100", limite, 3, "");
         assertThat(fora.statusCode()).isEqualTo(400);
         assertThat(api().camposComErro(fora)).contains("data");
         assertThat(parcelar(c, "Compra", "100", "1999-12-31", 3, "").statusCode()).isEqualTo(400);

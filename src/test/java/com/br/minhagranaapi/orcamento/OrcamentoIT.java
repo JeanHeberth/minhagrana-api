@@ -5,6 +5,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import com.br.minhagranaapi.ClienteDaApi;
 import com.br.minhagranaapi.ClienteDaApi.Pessoa;
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import java.net.http.HttpResponse;
 import org.bson.Document;
@@ -144,12 +145,21 @@ class OrcamentoIT {
         var pessoa = api().cadastrarEEntrar();
         var outra = api().cadastrarEEntrar();
         var mercado = api().categoriaPadrao(pessoa, "DESPESA", "Mercado");
-        assertThat(criar(pessoa, mercado, JANEIRO, "100").statusCode()).isEqualTo(201);
+        var atual = RelogioDeReferencia.mesAtual().toString();
+        var anterior = RelogioDeReferencia.mesAtual().minusMonths(1).toString();
+        assertThat(criar(pessoa, mercado, anterior, "100").statusCode()).isEqualTo(201);
 
-        assertThat(corpo(chamar("GET", ORCAMENTOS, pessoa, null)).size()).isEqualTo(0);
-        assertThat(chamar("GET", ORCAMENTOS, pessoa, null).statusCode()).isEqualTo(200);
-        assertThat(corpo(chamar("GET", ORCAMENTOS + "?mes=" + JANEIRO, outra, null)).size()).isEqualTo(0);
-        assertThat(corpo(chamar("GET", ORCAMENTOS + "?mes=" + JANEIRO, pessoa, null)).size()).isEqualTo(1);
+        var semOrcamentoNoMes = chamar("GET", ORCAMENTOS, pessoa, null);
+        assertThat(semOrcamentoNoMes.statusCode()).isEqualTo(200);
+        assertThat(corpo(semOrcamentoNoMes).size()).isEqualTo(0);
+
+        assertThat(criar(pessoa, mercado, atual, "200").statusCode()).isEqualTo(201);
+        var doMesAtual = corpo(chamar("GET", ORCAMENTOS, pessoa, null));
+        assertThat(doMesAtual.size()).isEqualTo(1);
+        assertThat(doMesAtual.path(0).path("mes").asString()).isEqualTo(atual);
+        assertThat(corpo(chamar("GET", ORCAMENTOS, outra, null)).size()).isEqualTo(0);
+        assertThat(corpo(chamar("GET", ORCAMENTOS + "?mes=" + anterior, outra, null)).size()).isEqualTo(0);
+        assertThat(corpo(chamar("GET", ORCAMENTOS + "?mes=" + anterior, pessoa, null)).size()).isEqualTo(1);
     }
 
     @Test

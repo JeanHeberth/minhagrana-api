@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import com.br.minhagranaapi.RelogioDeReferencia;
 import com.br.minhagranaapi.TestcontainersConfiguration;
 import com.br.minhagranaapi.shared.seguranca.HashSha256;
 import com.br.minhagranaapi.usuario.repository.PerfilRepository;
@@ -198,7 +199,7 @@ class PerfilIT {
             if (!colecao.equals("refresh_tokens")) {
                 var documento = new Document("usuarioId", pessoa.id()).append("tokenHash", UUID.randomUUID().toString());
                 if (colecao.equals("tokens_recuperacao")) {
-                    documento.append("expiraEm", java.util.Date.from(java.time.Instant.now().plusSeconds(600)));
+                    documento.append("expiraEm", java.util.Date.from(RelogioDeReferencia.agora().plusSeconds(600)));
                 }
                 mongo.insert(documento, colecao);
             }
